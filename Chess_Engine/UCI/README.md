@@ -43,7 +43,7 @@ UCI _(Universal Chess Interface)_ is the protocol that the chess interfaces and 
 #### An exchange
 ```
 > uci
-id name Cleaned Chess Engine 1.2
+id name Cleaned Chess Engine 1.3
 id author tomcuel
 option name Hash type spin default 64 min 1 max 1024
 option name OwnBook type check default true

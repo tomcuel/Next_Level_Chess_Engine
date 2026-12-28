@@ -1,0 +1,152 @@
+{
+  "directory": "results/sprt_search_vs_speed2_2026-12-28_123445",
+  "date": "2026-12-28 12:34",
+  "config": {
+    "name": "sprt_search_vs_speed2",
+    "mode": "sprt",
+    "fastchess": "Benchmark/tools/fastchess-src/fastchess",
+    "time_control": "8+0.08",
+    "concurrency": 4,
+    "bench_depth": 6,
+    "max_moves": 200,
+    "draw_adjudication": {
+      "movenumber": 40,
+      "movecount": 8,
+      "score": 10
+    },
+    "resign_adjudication": {
+      "movecount": 4,
+      "score": 700,
+      "twosided": true
+    },
+    "engine": {
+      "name": "CleanedChess-search",
+      "version": "search",
+      "cmd": "Benchmark/engines/search/UCI.x",
+      "book_file": "Chess_Engine/Alpha_Beta/Data/Opening_in_Games.txt",
+      "options": {
+        "Hash": 64,
+        "OwnBook": true,
+        "BookPlies": 10
+      },
+      "sha256": "db75be9c624a62b7c97557e5a1eb38a93bd1bdb5536fd7dd38212bd0c913607c"
+    },
+    "stockfish": {
+      "cmd": "/opt/homebrew/bin/stockfish",
+      "elo_levels": [
+        1320,
+        1400,
+        1600,
+        1800,
+        2000
+      ],
+      "options": {
+        "Threads": 1,
+        "Hash": 16
+      }
+    },
+    "baseline": {
+      "name": "CleanedChess-speed2",
+      "version": "speed2",
+      "cmd": "Benchmark/engines/speed2/UCI.x",
+      "book_file": "Chess_Engine/Alpha_Beta/Data/Opening_in_Games.txt",
+      "options": {
+        "Hash": 64,
+        "OwnBook": true,
+        "BookPlies": 10
+      },
+      "sha256": "67fb9056bc6c8766ab5c5b7757fc740913770c1170d3681abb12817ecef2a91e"
+    },
+    "sprt": {
+      "elo0": 0,
+      "elo1": 10,
+      "alpha": 0.05,
+      "beta": 0.05
+    },
+    "openings": {
+      "plies": 10
+    },
+    "games": 400,
+    "config_file": "Benchmark/configs/experiments/sprt_search_vs_speed2.json"
+  },
+  "bench": {
+    "depth": 6,
+    "positions": 10,
+    "nodes": 351723,
+    "quiescence_nodes": 169254,
+    "transposition_hits": 6439,
+    "beta_cutoffs": 31744,
+    "first_move_cutoff_percent": 96,
+    "time_ms": 87,
+    "nps": 4042793
+  },
+  "baseline_bench": {
+    "depth": 6,
+    "positions": 10,
+    "nodes": 1447455,
+    "quiescence_nodes": 1145311,
+    "transposition_hits": 12032,
+    "beta_cutoffs": 54873,
+    "first_move_cutoff_percent": 81,
+    "time_ms": 339,
+    "nps": 4269778
+  },
+  "fastchess_command": [
+    "Benchmark/tools/fastchess-src/fastchess",
+    "-engine",
+    "cmd=Benchmark/engines/search/UCI.x",
+    "name=CleanedChess-search",
+    "option.Hash=64",
+    "option.OwnBook=false",
+    "option.BookPlies=10",
+    "-engine",
+    "cmd=Benchmark/engines/speed2/UCI.x",
+    "name=CleanedChess-speed2",
+    "option.Hash=64",
+    "option.OwnBook=false",
+    "option.BookPlies=10",
+    "-openings",
+    "file=openings.pgn",
+    "format=pgn",
+    "order=random",
+    "plies=10",
+    "-srand",
+    "20261116",
+    "-sprt",
+    "elo0=0",
+    "elo1=10",
+    "alpha=0.05",
+    "beta=0.05",
+    "model=logistic",
+    "-each",
+    "tc=8+0.08",
+    "-rounds",
+    "200",
+    "-games",
+    "2",
+    "-concurrency",
+    "4",
+    "-maxmoves",
+    "200",
+    "-draw",
+    "movenumber=40",
+    "movecount=8",
+    "score=10",
+    "-resign",
+    "movecount=4",
+    "score=700",
+    "twosided=true",
+    "-recover",
+    "-ratinginterval",
+    "0",
+    "-autosaveinterval",
+    "1",
+    "-config",
+    "outname=fastchess_state.json",
+    "-pgnout",
+    "file=games.pgn",
+    "nodes=true",
+    "nps=true",
+    "hashfull=true"
+  ]
+}

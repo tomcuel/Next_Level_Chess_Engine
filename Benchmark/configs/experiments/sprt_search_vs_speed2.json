@@ -1,0 +1,12 @@
+{
+  "name": "sprt_search_vs_speed2",
+  "mode": "sprt",
+  "games": 400,
+  "time_control": "8+0.08",
+  "concurrency": 4,
+  "bench_depth": 6,
+  "engine": {"name": "CleanedChess-search", "version": "search", "cmd": "engines/search/UCI.x", "options": {"Hash": 64}},
+  "baseline": {"name": "CleanedChess-speed2", "version": "speed2", "cmd": "engines/speed2/UCI.x", "options": {"Hash": 64}},
+  "sprt": {"elo0": 0, "elo1": 10, "alpha": 0.05, "beta": 0.05},
+  "openings": {"plies": 10}
+}

@@ -405,3 +405,21 @@ void undo_last_move_AI() {
     change_player_that_is_playing();
 
 }
+
+
+void make_null_move() {
+
+    // the null move is in the log like the other ones, so the en passant isn't possible anymore after it
+    chess_log->moves[chess_log->actual_size]->castling_rights = (chess_log->actual_size > 0) ? chess_log->moves[chess_log->actual_size-1]->castling_rights : All_Castling_Rights;
+    update_log(0, NOTHING);
+    change_player_that_is_playing();
+
+}
+
+
+void undo_null_move() {
+
+    remove_last_move_from_log();
+    change_player_that_is_playing();
+
+}

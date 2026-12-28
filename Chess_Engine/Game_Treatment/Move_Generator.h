@@ -26,6 +26,8 @@
  *
  * make_move_AI : Function to make a move by supposing that the move can be done (will be used in search algorithms of the AI)
  * undo_last_move_AI : Function to undo the last move done by the AI (without the captured pieces and the score as we don't care about them in the search algorithms, as stated in the make_move_AI function)
+ * make_null_move : Function to let the opponent play twice in a row (used by the search)
+ * undo_null_move : Function to undo a null move
 **/
 /////////////////////////////////////////////////////////////////////////////////////
 
@@ -103,6 +105,18 @@ void make_move_AI(move move_value);
 // Function to undo the last move done by the AI (without the captured pieces and the score as we don't care about them in the search algorithms, as stated in the make_move_AI function)
 /////////////////////////////////////////////////////////////////////////////////////
 void undo_last_move_AI();
+
+
+/////////////////////////////////////////////////////////////////////////////////////
+// Function to let the opponent play twice in a row (it is not a legal move, only a tool of the search), the player must not be in check
+/////////////////////////////////////////////////////////////////////////////////////
+void make_null_move();
+
+
+/////////////////////////////////////////////////////////////////////////////////////
+// Function to undo a null move
+/////////////////////////////////////////////////////////////////////////////////////
+void undo_null_move();
 
 
 /////////////////////////////////////////////////////////////////////////////////////

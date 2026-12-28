@@ -1,86 +1,227 @@
 #include "Move_Ordering.h"
 
 
-int hash_move_bias = 1000000;
-int winning_piece_bias = 8000;
-int losing_piece_bias = 2000;
-int promoted_piece_bias = 6000;
-int castling_bias = 10000;
+// the groups of moves are far from each other, so the order inside a group never mixes two of them
+static const int hash_move_score = 10000000;
+static const int good_capture_score = 1000000;
+static const int promotion_score = 950000;
+static const int killer_move_scores[2] = {900000, 890000};
+static const int losing_capture_score = -1000000;
+static const int castling_bonus = 4000;
+static const int attacked_by_pawn_penalty = 2000;
 
 
-void order_moves(bool is_captures_only, move* valid_moves, int nb_moves, move hash_move){
+// the quiet moves that made a cutoff : the last two ones at each depth of the search, and a score for each from and to squares
+static move killer_moves[MAX_PLY_FROM_ROOT][2];
+static int history_scores[2][NUMBER_SQUARES][NUMBER_SQUARES]; // [color][from][to]
 
-    // creating an array to store the scores of the moves
-    int scores[max_size_valid_moves_array];
 
-    // sorting the moves by their value, depending on some parameters
+void prepare_quiet_moves_ordering(){
+
+    // the killer moves only make sense for the search where they were found
+    memset(killer_moves, 0, sizeof(killer_moves));
+    // the history is still useful for the next move of the game, but it counts less than what the new search will find
+    for (int color = 0; color < 2; color++){
+        for (int from = 0; from < NUMBER_SQUARES; from++){
+            for (int to = 0; to < NUMBER_SQUARES; to++){
+                history_scores[color][from][to] /= 2;
+            }
+        }
+    }
+
+}
+
+
+void reset_quiet_moves_ordering(){
+
+    memset(killer_moves, 0, sizeof(killer_moves));
+    memset(history_scores, 0, sizeof(history_scores));
+
+}
+
+
+bool is_quiet_move(move move_value){
+
+    int flag = get_flag(move_value);
+    return get_type_of_piece(get_to_square(move_value)) == NOTHING && flag != En_Passant_Flag && !is_promotion_flag(flag);
+
+}
+
+
+bool is_killer_move(move move_value, int ply_from_root){
+
+    return ply_from_root < MAX_PLY_FROM_ROOT && (killer_moves[ply_from_root][0] == move_value || killer_moves[ply_from_root][1] == move_value);
+
+}
+
+
+int get_history_score(move move_value){
+
+    return history_scores[game_settings->color_of_player_that_is_playing][get_from_square(move_value)][get_to_square(move_value)];
+
+}
+
+
+// Function to change the history score of a move, the closer it is to its limit the less it moves, so it always stays between -MAX_HISTORY_SCORE and MAX_HISTORY_SCORE
+static void add_to_history_score(move move_value, int bonus){
+
+    int* score = &history_scores[game_settings->color_of_player_that_is_playing][get_from_square(move_value)][get_to_square(move_value)];
+    *score += bonus - *score * abs(bonus) / MAX_HISTORY_SCORE;
+
+}
+
+
+void update_quiet_moves_ordering(move cutoff_move, const move* quiet_moves_tried, int nb_quiet_moves_tried, int ply_remaining, int ply_from_root){
+
+    // the new killer move takes the first place
+    if (ply_from_root < MAX_PLY_FROM_ROOT && killer_moves[ply_from_root][0] != cutoff_move){
+        killer_moves[ply_from_root][1] = killer_moves[ply_from_root][0];
+        killer_moves[ply_from_root][0] = cutoff_move;
+    }
+    // a cutoff far from the end of the search saves more positions, so it counts more
+    int bonus = min(16 * ply_remaining * ply_remaining, MAX_HISTORY_SCORE / 8);
+    add_to_history_score(cutoff_move, bonus);
+    // the quiet moves tried before it were tried for nothing
+    for (int i = 0; i < nb_quiet_moves_tried; i++){
+        add_to_history_score(quiet_moves_tried[i], -bonus);
+    }
+
+}
+
+
+int get_exchange_score(move move_value){
+
+    int from = get_from_square(move_value);
+    int to = get_to_square(move_value);
+    int flag = get_flag(move_value);
+    int color = game_settings->color_of_player_that_is_playing;
+
+    bit_board pieces_left = (bitboards[WHITE_PIECES] | bitboards[BLACK_PIECES]) & ~(1ULL << from);
+    int gains[32]; // what each capture brings to the side that makes it, if the exchange stops there
+    int nb_captures = 0;
+    int piece_on_square_value = get_value_of_piece(get_type_of_piece(from));
+
+    // the first capture is the move itself
+    if (flag == En_Passant_Flag){
+        gains[0] = PAWN_VALUE;
+        pieces_left &= ~(1ULL << ((color == WHITE) ? to-8 : to+8));
+    }
+    else {
+        gains[0] = get_value_of_piece(get_type_of_piece(to));
+    }
+    if (is_promotion_flag(flag)){
+        piece_on_square_value = get_value_of_piece(get_type_of_promoted_piece(flag, color));
+        gains[0] += piece_on_square_value - PAWN_VALUE;
+    }
+
+    // then each side captures again on the square with its least valuable piece
+    int side = 1-color;
+    while (nb_captures < 31){
+        // the pieces that were behind the ones already used are found because the pieces left are given
+        bit_board attackers = get_attackers_of_square(1-side, to, pieces_left) & pieces_left;
+        if (attackers == 0){
+            break;
+        }
+        int first_type = (side == WHITE) ? PAWN_WHITE : PAWN_BLACK;
+        int type = first_type;
+        while ((attackers & bitboards[type]) == 0){
+            type++;
+        }
+        // the king can't capture a piece that is still defended
+        if (type == first_type + KING_WHITE && (get_attackers_of_square(side, to, pieces_left) & pieces_left)){
+            break;
+        }
+        nb_captures++;
+        gains[nb_captures] = piece_on_square_value - gains[nb_captures-1];
+        piece_on_square_value = get_value_of_piece(type);
+        bit_board pieces_of_type = attackers & bitboards[type];
+        pieces_left &= ~(pieces_of_type & (~pieces_of_type + 1));
+        side = 1-side;
+    }
+
+    // going back from the end : a side stops the exchange when continuing isn't good for it
+    while (nb_captures > 0){
+        gains[nb_captures-1] = min(gains[nb_captures-1], -gains[nb_captures]);
+        nb_captures--;
+    }
+    return gains[0];
+
+}
+
+
+void score_moves(const move* valid_moves, int nb_moves, int* scores, move hash_move, int ply_from_root){
+
     for (int i = 0; i < nb_moves; i++){
-
-        // we first initialize the value of the move to 0
-        scores[i] = 0;
 
         // the best move found for this position in a previous search (kept in the transposition tables) is tried first
         // it's very often still the best one, so the alpha-beta pruning can cut the other moves much sooner
         if (!is_move_null(hash_move) && valid_moves[i] == hash_move){
-            scores[i] += hash_move_bias;
+            scores[i] = hash_move_score;
+            continue;
         }
 
-        // getting the differents informations about the move
-        int from = get_from_square(valid_moves[i]);
-        int to = get_to_square(valid_moves[i]);
         int flag = get_flag(valid_moves[i]);
+        int captured_piece = (flag == En_Passant_Flag) ? PAWN_WHITE : get_type_of_piece(get_to_square(valid_moves[i]));
 
-        // looking if the move is a capture
-        bool is_capture_happening = will_capture(game_settings->color_of_player_that_is_playing, bitboards, to);
-        if (flag == En_Passant_Flag){
-            is_capture_happening = true;
-        }
-
-        // capturing a piece is a good move, but it's better to capture a piece that is worth more than the piece that is moving
-        if (is_capture_happening){
-            // the value of the captured piece minus the value of the piece that is moving (positive when we win material even if the piece is taken back)
-            int captured_square = (flag == En_Passant_Flag) ? ((game_settings->color_of_player_that_is_playing == WHITE) ? to - 8 : to + 8) : to;
-            int capture_delta = get_value_of_piece(get_type_of_piece(captured_square)) - get_value_of_piece(get_type_of_piece(from));
-            // looking if the opponent can recapture the piece
-            int recapture_possible = is_case_threatened(game_settings->color_of_player_that_is_playing, to, bitboards);
-            // if the opponent can recapture the piece, we don't want to capture it
-            if (recapture_possible){
-                // if the opponent can recapture the piece, we want to capture it only if it's worth more than the piece that is moving
-                // if the piece that is moving is worth more than the piece that is being captured, we don't want to capture it
-                scores[i] += ((capture_delta >= 0) ? winning_piece_bias : losing_piece_bias) + capture_delta;
+        // the captures : the most valuable piece captured first, by the least valuable piece
+        if (captured_piece != NOTHING){
+            int captured_value = get_value_of_piece(captured_piece);
+            int capturing_value = get_value_of_piece(get_type_of_piece(get_from_square(valid_moves[i])));
+            // when the captured piece is worth less than the one that captures it, it depends on the pieces that defend it
+            int exchange_score = (captured_value >= capturing_value) ? 0 : get_exchange_score(valid_moves[i]);
+            if (exchange_score >= 0){
+                scores[i] = good_capture_score + 16 * captured_value - capturing_value;
             }
-            // if the opponent can't recapture the piece, we want to capture it
-            else{
-                scores[i] += winning_piece_bias + capture_delta;
+            else {
+                scores[i] = losing_capture_score + exchange_score;
             }
         }
-        // those evaluations of the moves are not useful if we only want to order the captures
-        if (!is_captures_only){
-            // promoting a pawn is a good move
-            // it first need to be a pawn of the good color that is moving (not taken care of in the valid_moves array, but only in is legal move)
-            // when a capture is happening, the promotion is not as good of a move
-            if (is_promotion_flag(flag) && !is_capture_happening){
-                    scores[i] += promoted_piece_bias;
-            }
-            // castling is a good move
-            // it first need to be a king of the good color that is moving (not taken care of in the valid_moves array, but only in is legal move)
+        else if (is_promotion_flag(flag)){
+            scores[i] = promotion_score;
+        }
+        // the quiet moves : the ones that already made cutoffs first
+        else if (ply_from_root < MAX_PLY_FROM_ROOT && valid_moves[i] == killer_moves[ply_from_root][0]){
+            scores[i] = killer_move_scores[0];
+        }
+        else if (ply_from_root < MAX_PLY_FROM_ROOT && valid_moves[i] == killer_moves[ply_from_root][1]){
+            scores[i] = killer_move_scores[1];
+        }
+        else {
+            scores[i] = get_history_score(valid_moves[i]);
             if (flag == Castle_Flag){
-                scores[i] += castling_bias;
+                scores[i] += castling_bonus;
             }
-            // moving a piece is not a good move if the square is attacked by an opponent piece
-            if (is_case_threatened(game_settings->color_of_player_that_is_playing, to, bitboards)){
-                scores[i] -= 25;
+            if (is_square_attacked_by_opponent_pawn(get_to_square(valid_moves[i]))){
+                scores[i] -= attacked_by_pawn_penalty;
             }
-        }
-        // moving a piece is not a good move if the square is attacked by an opponent pawn
-        if (is_square_attacked_by_opponent_pawn(to)){
-            scores[i] -= 50;
         }
 
     }
 
-    // sorting the moves by their score
-    quick_sort(valid_moves, scores, 0, nb_moves-1);
+}
+
+
+bool is_losing_capture_score(int score){
+
+    return score <= losing_capture_score;
+
+}
+
+
+void pick_next_move(move* valid_moves, int* scores, int index, int nb_moves){
+
+    int best_index = index;
+    for (int i = index+1; i < nb_moves; i++){
+        if (scores[i] > scores[best_index]){
+            best_index = i;
+        }
+    }
+    int temp_score = scores[index];
+    scores[index] = scores[best_index];
+    scores[best_index] = temp_score;
+    move temp_move = valid_moves[index];
+    valid_moves[index] = valid_moves[best_index];
+    valid_moves[best_index] = temp_move;
 
 }
 
@@ -114,46 +255,5 @@ bool is_square_attacked_by_opponent_pawn(int square){
 
     // default return value
     return false;
-
-}
-
-
-void quick_sort(move* valid_moves, int* scores, int low, int high){
-    
-    if (low < high){
-        int pivot = partition(valid_moves, scores, low, high);
-        quick_sort(valid_moves, scores, low, pivot - 1);
-        quick_sort(valid_moves, scores, pivot + 1, high);
-    }
-
-}
-
-
-int partition(move* valid_moves, int* scores, int low, int high){
-
-    int pivot_score = scores[high];
-    // put everything that is lower than the pivot score to the left of the pivot
-    int i = low - 1;
-    for (int j = low; j < high; j++){
-        if (scores[j] > pivot_score){
-            i++;
-            int temp_score = scores[i];
-            scores[i] = scores[j];
-            scores[j] = temp_score;
-            move temp_move = valid_moves[i];
-            valid_moves[i] = valid_moves[j];
-            valid_moves[j] = temp_move;
-        }
-    }
-    // Swap the pivot score and move
-    int temp_score = scores[i + 1];
-    scores[i + 1] = scores[high];
-    scores[high] = temp_score;
-
-    move temp_move = valid_moves[i + 1];
-    valid_moves[i + 1] = valid_moves[high];
-    valid_moves[high] = temp_move;
-
-    return i + 1;
 
 }

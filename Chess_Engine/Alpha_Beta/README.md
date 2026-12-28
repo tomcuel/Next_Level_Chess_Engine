@@ -56,6 +56,7 @@ The UCI program calls `get_move_from_book` and `run_iterative_deepening` directl
 
 * **Only a completed depth counts.** When the time ends in the middle of a depth, its result is thrown away and the move of the previous depth is played. So the move played always comes from a full search
 * **Each depth prepares the next one** : the best moves it found are in the transposition table and are tried first at the next depth, which makes the whole thing faster than searching the last depth directly
+* **Aspiration window** : from the depth 4, the search starts with a window of 0.30 pawn on each side of the score of the previous depth. A small window cuts more branches. When the score is outside of it, the side concerned is opened and the depth is searched again
 * **The search stops early** when a mate is found _(a score above `IMMEDIATE_MATE_SCORE - 1000`)_ or when `forced_max_depth` is reached
 * **Backup** : if not even the depth 1 is completed in time, a depth 1 search is run without time limit, so there is always a move to play
 * **Time** : `think_time_limit` is `forced_think_time_in_ms` when it's set _(the UCI program always sets it)_, otherwise `choose_think_time`. The clock is only read once every 1024 nodes, because reading it at every node costs time. `is_search_stop_requested` stops the search from another thread
@@ -71,15 +72,26 @@ At each node, in this order :
 3. **Draw** : a position repeated or 50 moves without capture or pawn move gives 0 _(see below)_
 4. **Transposition table** : if the position was already searched at least as deep and its value can be used in the current window, it's returned at once
 5. **Depth reached** : the quiescence search takes over
-6. **Generation of the legal moves.** No move means checkmate `-(IMMEDIATE_MATE_SCORE - ply_from_root)` if the king is in check, stalemate `0` otherwise
-7. **Ordering of the moves**, with the move of the transposition table first
-8. **Loop on the moves** : the move is made, searched, undone
-9. **Storing** the result in the transposition table
+6. **Null move pruning** _(see below)_
+7. **Generation of the legal moves.** No move means checkmate `-(IMMEDIATE_MATE_SCORE - ply_from_root)` if the king is in check, stalemate `0` otherwise
+8. **Score of the moves**, with the move of the transposition table first
+9. **Loop on the moves** : the best move left is picked, made, searched, undone
+10. **Storing** the result in the transposition table
+
+At the root, the value of the transposition table isn't used, because a move is needed and not only a score.
+
+#### Null move pruning
+The opponent is allowed to play twice in a row _(`make_null_move`)_, and the position is searched less deep _(`2 + ply_remaining / 4` half-moves less)_. If it's still at least beta, a real move would be even better, so the node is cut.
+
+* It's only tried with a window of one point, at least 3 half-moves left and an evaluation already at least beta, and never two times in a row
+* It's not tried in check, nor when the side to play only has its king and its pawns
+* **Zugzwang** : in some positions, passing would be better than any legal move, and the test is wrong. From 6 half-moves left _(`NULL_MOVE_VERIFICATION_DEPTH`)_, the cut is checked again with the real moves. It costs 0.5 % more nodes on the bench, and it's what finds `Rf1` in `8/8/p1p5/1p5p/1P5p/8/PPP2K1p/4R1rk w - - 0 1`
 
 #### In the loop on the moves
 * **Extension** : the move is searched one half-move deeper when it gives check, or when a pawn arrives on the 7th rank _(the 2nd for black)_. A line can't be extended more than 16 times _(`MAX_NUMBER_OF_EXTENSIONS`)_, so the search always ends
-* **Late move reduction** : a move that isn't extended, isn't a capture, comes after the first 3 moves of the list and has at least 3 half-moves left is first searched one half-move less, with a window of one point `[-alpha-1, -alpha]`. It only has to say « better than alpha or not ». If it's better, it's searched again at the full depth with the full window
-* **Beta cutoff** : when a move scores at least beta, the opponent won't allow this position, the other moves aren't searched. The move is stored in the table as a `BETA_CUT`
+* **Principal variation search** : the first move is expected to be the best one, so it's the only one searched at once with the full window. The others only have to say « better than alpha or not », with a window of one point `[-alpha-1, -alpha]`. One that is better is searched again with the full window
+* **Late move reductions** : a quiet move that isn't extended, comes after the first 3 moves and has at least 3 half-moves left is first searched less deep. The reduction is `0.75 + log(depth) × log(place in the list) / 2.25`, one less when the window is open or for a killer move, and up to two more or less with the history of the move. If it's better than alpha, it's searched again without the reduction
+* **Beta cutoff** : when a move scores at least beta, the opponent won't allow this position, the other moves aren't searched. The move is stored in the table as a `BETA_CUT`, and a quiet move is remembered for the [move ordering](#move-ordering)
 * **New best move** : when a move scores above alpha, alpha is raised and the move becomes the best of the position. At the root, it becomes the move of the depth
 
 #### Mate scores
@@ -93,18 +105,20 @@ A mate is worth `IMMEDIATE_MATE_SCORE - ply_from_root` _(100 000 minus the numbe
 Stopping the search at a fixed depth gives wrong scores in the middle of an exchange : the queen that has just captured a pawn looks like a pawn won, when it's taken back on the next move. `Quiescience_Search` continues until the position is quiet :
 
 1. The position is evaluated : this « stand pat » score is what the side to play gets if it captures nothing. If it's already at least beta, the node is cut
-2. Only the captures are generated and ordered
-3. Each capture is made, searched with the same function, undone, with the same alpha-beta pruning
-4. There is no depth limit : it ends because the number of pieces to capture is limited
+2. Only the captures are generated, and the best ones are searched first
+3. **The captures that lose material are skipped** _(`get_exchange_score`, see [Move ordering](#move-ordering))_
+4. **The captures that can't be enough are skipped** : when the evaluation, plus the captured piece, plus 2 pawns _(`QUIESCENCE_MARGIN`)_ is still under alpha
+5. Each capture left is made, searched with the same function, undone, with the same alpha-beta pruning
+6. There is no depth limit : it ends because the number of pieces to capture is limited
 
-It doesn't use the transposition table, and it doesn't look at the checks. It's where the engine spends most of its time : 79 % of the nodes of the bench are quiescence nodes.
+It doesn't use the transposition table, and it doesn't look at the checks. 48 % of the nodes of the bench are quiescence nodes _(79 % before the captures were skipped)_.
 
 
 ## Draw detection
 The transposition table says what a position is worth, but not that it has already been played in the game. Without this, the engine repeats the moves in a won position and gives the draw away.
 
 * **Before the search**, `prepare_position_history` undoes the last moves of the game, back to the last capture or pawn move _(no position from before it can come back)_, and plays them again while keeping the Zobrist key of each position in `position_keys`. The state of the game is compared to a copy at the end : if anything differs, it's put back and the draws are ignored for this search
-* **During the search**, each node stores its key, and `is_position_repeated` goes back through the keys, one position out of two _(same side to play)_, and stops at the first capture
+* **During the search**, each node stores its key, and `is_position_repeated` goes back through the keys, one position out of two _(same side to play)_, and stops at the first capture or null move
 * **One repetition is enough** to score 0 : if a player can repeat once, he can repeat again
 * **50 moves rule** : `position_halfmove_clocks` counts the half-moves without capture or pawn move, 100 gives a draw. A position loaded from a FEN starts with the count of the FEN
 * This test is made **before** the transposition table, because the value stored there doesn't know the positions already played
@@ -148,21 +162,21 @@ Even when the value can't be used, **the move of the entry is used** : it's give
 
 
 ## Move ordering
-The alpha-beta pruning cuts much more when the best move is searched first. `order_moves` gives a score to each move and sorts them with a quick sort :
+The alpha-beta pruning cuts much more when the best move is searched first. `score_moves` gives a score to each move, and `pick_next_move` takes the best one left each time : the whole list isn't sorted, because a cutoff often comes from the first moves.
 
-| Move | Score |
-|---|---:|
-| the move of the transposition table | + 1 000 000 |
-| castle | + 10 000 |
-| capture that can't be taken back, or that doesn't lose material | + 8 000 + _(captured piece − capturing piece)_ |
-| promotion without capture | + 6 000 |
-| capture that can be taken back and loses material | + 2 000 + _(captured piece − capturing piece)_ |
-| arrival square attacked by an opponent piece | − 25 |
-| arrival square attacked by an opponent pawn | − 50 |
+| Order | Move | Score |
+|---:|---|---:|
+| 1 | the move of the transposition table | 10 000 000 |
+| 2 | capture that doesn't lose material | 1 000 000 + 16 × captured piece − capturing piece |
+| 3 | promotion without capture | 950 000 |
+| 4 | the two killer moves | 900 000 and 890 000 |
+| 5 | the other quiet moves | their history, + 4 000 for a castle, − 2 000 if the arrival square is attacked by an opponent pawn |
+| 6 | capture that loses material | − 1 000 000 + what is lost |
 
-* The values of the pieces are 100, 300, 320, 500 and 900, so a pawn that captures a queen gets `8 000 + 800` and a queen that captures a defended pawn gets `2 000 − 800`
-* In the quiescence search, only the scores of the captures and the pawn penalty are computed
-* Measured by `bench 6` : 81 % of the beta cutoffs are made by the first move tried
+* **Killer moves** : the last two quiet moves that made a cutoff at the same distance from the root. They are forgotten at each search
+* **History** : a score for each color, starting square and arrival square, between −16 384 and 16 384. A quiet move that makes a cutoff gains points _(more when the depth left is high)_, the quiet moves tried before it lose as many. It's halved at each search
+* **Exchange score** _(`get_exchange_score`)_ : what is won or lost when each side captures on the square with its least valuable piece, and stops when continuing is bad for it. The pinned pieces aren't taken into account. It's only computed when the captured piece is worth less than the one that captures
+* Measured by `bench 6` : 96 % of the beta cutoffs are made by the first move tried _(81 % before the killer moves, the history and the exchange score)_
 
 
 ## Evaluation
@@ -220,8 +234,7 @@ The UCI program uses all of them : the callback writes the `info depth ... score
 ## Limitations
 * The AI only promotes a pawn to a queen, in the search and in the opening book
 * The draw by insufficient material isn't taken into account
-* No null move pruning, no killer moves, no history heuristic : the quiet moves are almost not ordered
-* No pruning in the quiescence search, where 79 % of the nodes are
+* The quiescence search doesn't look at the checks
 * The transposition table never gives back a value of exactly 0 _(`lookup_for_evaluation_in_TT` ignores them)_, so the drawn positions are searched again
 * The Zobrist key is recomputed from the whole board at every node
 * `choose_think_time` uses the clocks of the game settings and gives 5 seconds by default : the UCI program doesn't use it

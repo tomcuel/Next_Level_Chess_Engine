@@ -21,6 +21,9 @@ bool is_draw_detection_enabled = true; // to see the repetitions of position and
 static bit_board position_keys[max_size_log_array + 1]; // the zobrist key of each position (0 when it's not known)
 static int position_halfmove_clocks[max_size_log_array + 1]; // the number of half-moves without any capture or pawn move before each position
 static int position_history_start; // the first index from which the keys are known
+#define NULL_MOVE_VERIFICATION_DEPTH 6 // from this depth left, a cutoff of the null move is checked again with the real moves
+static bool is_null_move_allowed = true; // false during this check
+#define QUIESCENCE_MARGIN 200 // what the position can win on top of the captured piece in the quiescence search (in hundredths of a pawn)
 #define MAX_HISTORY_LOOKED_BACK 100 // after 100 half-moves without capture or pawn move, the game is a draw anyway
 
 
@@ -124,7 +127,8 @@ static bool is_position_repeated(bit_board zobrist_key){
     // going back in the positions, the index p is the position before the move p of the log
     for (int p = size-1; p >= position_history_start; p--){
         // a capture can't be taken back, the positions from before it can't be the same as the current one
-        if (chess_log->moves[p]->captured_piece_type != NOTHING){
+        // and after a null move, the positions from before it weren't reached by real moves
+        if (chess_log->moves[p]->captured_piece_type != NOTHING || is_move_null(chess_log->moves[p]->move_value)){
             return false;
         }
         // only the positions where the same player is playing can be the same
@@ -133,6 +137,66 @@ static bool is_position_repeated(bit_board zobrist_key){
         }
     }
     return false;
+
+}
+
+
+// the number of half-moves taken off the depth of a quiet move, depending on the depth left and on its place in the list
+#define MAX_REDUCED_DEPTH 64
+#define MAX_REDUCED_MOVE 64
+static int late_move_reductions[MAX_REDUCED_DEPTH][MAX_REDUCED_MOVE];
+
+
+// Function to fill the table of the reductions : they grow slowly (as a logarithm) with the depth and with the place in the list
+static void initialize_late_move_reductions(){
+
+    for (int depth = 1; depth < MAX_REDUCED_DEPTH; depth++){
+        for (int place = 1; place < MAX_REDUCED_MOVE; place++){
+            late_move_reductions[depth][place] = (int)(0.75 + log(depth) * log(place) / 2.25);
+        }
+    }
+
+}
+
+
+// Function to know if the player has something else than its king and its pawns
+// without it, having to move can be a disadvantage (zugzwang), so passing isn't a safe test
+static bool has_non_pawn_material(int color){
+
+    if (color == WHITE){
+        return (bitboards[WHITE_PIECES] & ~(bitboards[PAWN_WHITE] | bitboards[KING_WHITE])) != 0;
+    }
+    return (bitboards[BLACK_PIECES] & ~(bitboards[PAWN_BLACK] | bitboards[KING_BLACK])) != 0;
+
+}
+
+
+// Function to search a depth from the root with a small window around the score of the previous depth (aspiration window)
+// a small window cuts more branches, but when the score is outside of it, the search has to be made again with a larger one
+static int search_with_aspiration_window(int search_depth, int previous_score){
+
+    // the first depths are too unstable, and a mate score is far from the previous one
+    if (search_depth < 4 || abs(previous_score) > IMMEDIATE_MATE_SCORE - 1000){
+        return Search(search_depth, 0, NEGATIVE_INFINITY, POSITIVE_INFINITY, 0);
+    }
+
+    int margin = 30;
+    int alpha = previous_score - margin;
+    int beta = previous_score + margin;
+    while (true){
+        int score = Search(search_depth, 0, alpha, beta, 0);
+        if (is_search_canceled || (score > alpha && score < beta)){
+            return score;
+        }
+        // opening the side where the score went out
+        margin *= 3;
+        if (score <= alpha){
+            alpha = (margin > 1000) ? NEGATIVE_INFINITY : previous_score - margin;
+        }
+        else {
+            beta = (margin > 1000) ? POSITIVE_INFINITY : previous_score + margin;
+        }
+    }
 
 }
 
@@ -182,6 +246,10 @@ void run_iterative_deepening(move* selected_move, int* selected_score, int* dept
     // the entries of the transposition tables written by the previous searches can now be replaced
     start_new_search_in_TT();
 
+    // preparing the ordering of the quiet moves and the reductions
+    prepare_quiet_moves_ordering();
+    initialize_late_move_reductions();
+
     start_time = get_time_ms(); // the time when the search started, initialized in the run_iterative_deepening function
     think_time_limit = (forced_think_time_in_ms > 0) ? forced_think_time_in_ms : choose_think_time(game_settings->color_of_player_that_is_playing); 
     
@@ -190,7 +258,7 @@ void run_iterative_deepening(move* selected_move, int* selected_score, int* dept
     for (int search_depth = 1; search_depth <= max_depth; search_depth++){
 
         // making the search for the best move for this AI level
-        int score = Search(search_depth, 0, NEGATIVE_INFINITY, POSITIVE_INFINITY, 0);
+        int score = search_with_aspiration_window(search_depth, best_score);
         printf("score : %d for move from %d to %d for depth %d\n", score, get_from_square(best_move_this_iteration), get_to_square(best_move_this_iteration), search_depth);
         *depth_reached = search_depth;
 
@@ -288,19 +356,52 @@ int Search(int ply_remaining, int ply_from_root, int alpha, int beta, int nb_ext
 
         index_in_TT = get_index_zobrist_in_TT(hashed_zobrist_key);
         int TT_value = lookup_for_evaluation_in_TT(index_in_TT, hashed_zobrist_key, ply_remaining, ply_from_root, alpha, beta);
-        if (TT_value != FAILED_LOOKUP){
+        // at the root, a move is needed and not only a score, so the search is always made
+        if (TT_value != FAILED_LOOKUP && ply_from_root > 0){
             search_statistics.transposition_hits++;
-            if (ply_from_root == 0){
-                best_move_this_iteration = transposition_tables->entries[index_in_TT].move;
-                best_score_this_iteration = TT_value;
-            }
             return TT_value;
         }
     }
 
-    if (ply_remaining == 0){
+    if (ply_remaining <= 0){
         // making the search for the captures happening afterwards (the quiescence search)
         return Quiescience_Search(alpha, beta);
+    }
+
+    int color = game_settings->color_of_player_that_is_playing;
+    bool is_in_check = (is_check(color, bitboards) == CHECK);
+    // with a window of one point, the only question is if the position is better than alpha or not
+    bool is_null_window = (beta - alpha == 1);
+
+    // null move pruning : if we are still better than beta after letting the opponent play twice in a row, a real move would be even better
+    // it's checked with a smaller depth, and not two times in a row, nor when passing isn't a safe test (check, only pawns left)
+    if (is_null_move_allowed && is_null_window && ply_from_root > 0 && !is_in_check && ply_remaining >= 3 && abs(beta) < IMMEDIATE_MATE_SCORE - 1000
+        && !is_move_null(chess_log->moves[chess_log->actual_size-1]->move_value) && has_non_pawn_material(color) && evaluate() >= beta){
+        int reduction = 2 + ply_remaining / 4;
+        make_null_move();
+        if (chess_log->actual_size <= max_size_log_array){
+            position_halfmove_clocks[chess_log->actual_size] = position_halfmove_clocks[chess_log->actual_size-1] + 1;
+        }
+        int null_move_eval = -Search(ply_remaining-1-reduction, ply_from_root+1, -beta, -beta+1, nb_extensions);
+        undo_null_move();
+        if (is_search_canceled){
+            return 0;
+        }
+        if (null_move_eval >= beta){
+            // far from the end of the search, it's checked again with the real moves, because in a zugzwang passing is better than any of them
+            if (ply_remaining < NULL_MOVE_VERIFICATION_DEPTH){
+                return beta;
+            }
+            is_null_move_allowed = false;
+            int verification_eval = Search(ply_remaining-1-reduction, ply_from_root, beta-1, beta, nb_extensions);
+            is_null_move_allowed = true;
+            if (is_search_canceled){
+                return 0;
+            }
+            if (verification_eval >= beta){
+                return beta;
+            }
+        }
     }
 
     // generating all the possible moves for the AI at this point and ordering them to make the search faster, because we will search the best moves first
@@ -308,7 +409,7 @@ int Search(int ply_remaining, int ply_from_root, int alpha, int beta, int nb_ext
     int nb_moves = generate_all_possible_moves(valid_moves);
     // if there are no moves, we need to check if the king is in check, if it is, we return the worst score possible since it's a mate, else we return 0 since it's a draw
     if (nb_moves == 0){
-        if (is_check(game_settings->color_of_player_that_is_playing, bitboards) == CHECK && get_king_index(bitboards, game_settings->color_of_player_that_is_playing) != -1){
+        if (is_in_check){
             // the mate is worse when it's closer to the root of the search : the AI goes for the fastest mate, and delays the one it suffers
             return -(IMMEDIATE_MATE_SCORE - ply_from_root);
         }
@@ -325,10 +426,21 @@ int Search(int ply_remaining, int ply_from_root, int alpha, int beta, int nb_ext
     if (chess_log->actual_size > 0 && hashed_zobrist_key != 0 && transposition_tables->entries[index_in_TT].zobrist_key == hashed_zobrist_key){
         hash_move = transposition_tables->entries[index_in_TT].move;
     }
-    order_moves(false, valid_moves, nb_moves, hash_move);
+    // at the root, it's the best move of the previous depth
+    if (ply_from_root == 0 && !is_move_null(best_move)){
+        hash_move = best_move;
+    }
+    int scores[max_size_valid_moves_array];
+    score_moves(valid_moves, nb_moves, scores, hash_move, ply_from_root);
+    // the quiet moves already tried, to know which ones didn't make the cutoff
+    move quiet_moves_tried[max_size_valid_moves_array];
+    int nb_quiet_moves_tried = 0;
     // searching for the best move by evaluating the position after each move
     for (int i = 0; i < nb_moves; i++){
 
+        pick_next_move(valid_moves, scores, i, nb_moves);
+        bool is_quiet = is_quiet_move(valid_moves[i]);
+        int history_score = is_quiet ? get_history_score(valid_moves[i]) : 0;
         int valid_move_to = get_to_square(valid_moves[i]);
         int flag = get_flag(valid_moves[i]);
 
@@ -367,23 +479,34 @@ int Search(int ply_remaining, int ply_from_root, int alpha, int beta, int nb_ext
 
         }
 
-        bool need_full_search = true;
         int eval = 0;
+        int new_depth = ply_remaining-1+extension;
 
-        // Reduce the depth of the search for moves later in the move list as these are less likely to be good (assuming our move ordering isn't terrible)
-        if (extension == 0 && ply_remaining >= 3 && i >= 3 && !is_capture_happening){
-            // here is our reduced depth
-            int reduced_depth = 1;
-            // calculating the evaluation of the position at the reduced depth
-            eval = -Search(ply_remaining-1-reduced_depth, ply_from_root+1, -alpha - 1, -alpha, nb_extensions);
-            // If the evaluation is better than expected, we'd better to a full-depth search to get a more accurate evaluation
-			need_full_search = (eval > alpha);
+        // principal variation search : the first move is expected to be the best one, so it's the only one searched at once with the full window
+        if (i == 0){
+            eval = -Search(new_depth, ply_from_root+1, -beta, -alpha, nb_extensions+extension);
         }
-    
-        // Perform a full-depth search
-        if (need_full_search){
-            // calculating the evaluation of the position at the full depth (extended by the interesting cases)
-            eval = -Search(ply_remaining-1+extension, ply_from_root+1, -beta, -alpha, nb_extensions+extension);
+        else {
+            // the quiet moves far in the list are less likely to be good (assuming our move ordering isn't terrible), so they are searched less deep first
+            int reduction = 0;
+            if (is_quiet && !is_in_check && extension == 0 && ply_remaining >= 3 && i >= 3){
+                reduction = late_move_reductions[min(ply_remaining, MAX_REDUCED_DEPTH-1)][min(i+1, MAX_REDUCED_MOVE-1)];
+                // less for the positions and the moves that matter the most, more for the moves that often failed
+                reduction -= is_null_window ? 0 : 1;
+                reduction -= is_killer_move(valid_moves[i], ply_from_root) ? 1 : 0;
+                reduction -= history_score / (MAX_HISTORY_SCORE / 2);
+                // at least one half-move is always searched
+                reduction = int_clamp(reduction, 0, new_depth-1);
+            }
+            // the other moves only have to be proven not better than alpha, a window of one point is enough for it
+            eval = -Search(new_depth-reduction, ply_from_root+1, -alpha-1, -alpha, nb_extensions+extension);
+            // better than expected : looking again without the reduction, then with the full window to have the real score
+            if (eval > alpha && reduction > 0){
+                eval = -Search(new_depth, ply_from_root+1, -alpha-1, -alpha, nb_extensions+extension);
+            }
+            if (eval > alpha && eval < beta && !is_null_window){
+                eval = -Search(new_depth, ply_from_root+1, -beta, -alpha, nb_extensions+extension);
+            }
         }
 
         // undoing the move to make the search and not modify the game state
@@ -399,6 +522,9 @@ int Search(int ply_remaining, int ply_from_root, int alpha, int beta, int nb_ext
             search_statistics.beta_cutoffs++;
             if (i == 0){
                 search_statistics.first_move_beta_cutoffs++;
+            }
+            if (is_quiet){
+                update_quiet_moves_ordering(valid_moves[i], quiet_moves_tried, nb_quiet_moves_tried, ply_remaining, ply_from_root);
             }
             store_evaluation_in_TT(index_in_TT, hashed_zobrist_key, ply_remaining, ply_from_root, beta, BETA_CUT, valid_moves[i]);
             return beta;
@@ -416,6 +542,9 @@ int Search(int ply_remaining, int ply_from_root, int alpha, int beta, int nb_ext
                 best_move_this_iteration = valid_moves[i];
                 best_score_this_iteration = eval;
             }
+        }
+        if (is_quiet){
+            quiet_moves_tried[nb_quiet_moves_tried++] = valid_moves[i];
         }
 
     }
@@ -469,10 +598,25 @@ int Quiescience_Search(int alpha, int beta){
         return evaluation;
     }
 
-    // ordering the moves to make the search faster (we only order the captures)
-    order_moves(true, valid_moves, nb_moves, 0);
+    // giving a score to the captures, to search the best ones first
+    int stand_pat = evaluation;
+    int scores[max_size_valid_moves_array];
+    score_moves(valid_moves, nb_moves, scores, 0, MAX_PLY_FROM_ROOT);
     // searching for the best move by evaluating the position after each move
     for (int i = 0; i < nb_moves; i++){
+
+        // the captures that lose material are the last ones, none of them is worth looking at
+        pick_next_move(valid_moves, scores, i, nb_moves);
+        if (is_losing_capture_score(scores[i])){
+            break;
+        }
+        // even with the captured piece and a margin, we would stay under alpha : this capture can't change anything
+        if (!is_promotion_flag(get_flag(valid_moves[i]))){
+            int captured_piece = (get_flag(valid_moves[i]) == En_Passant_Flag) ? PAWN_WHITE : get_type_of_piece(get_to_square(valid_moves[i]));
+            if (stand_pat + get_value_of_piece(captured_piece) + QUIESCENCE_MARGIN <= alpha){
+                continue;
+            }
+        }
 
         // making the move, getting the score of the position after the move (updating the evaluation), and undoing the move
         make_move_AI(valid_moves[i]);

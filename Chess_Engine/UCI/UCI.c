@@ -47,7 +47,7 @@
 
 
 #define ENGINE_NAME "Cleaned Chess Engine"
-#define ENGINE_VERSION "1.2"
+#define ENGINE_VERSION "1.3"
 #define ENGINE_AUTHOR "tomcuel"
 #define UCI_LINE_SIZE 16384
 #define DEFAULT_HASH_SIZE_MB 64
@@ -478,6 +478,7 @@ static void treat_bench_command(const char* command) {
     for (int i = 0; i < nb_positions; i++) {
         // each position is searched with an empty transposition table, so the result doesn't depend on the order
         reset_transposition_tables();
+        reset_quiet_moves_ordering();
         set_position_from_fen(bench_positions[i]);
         move best_move_found = 0;
         int selected_score = 0;
@@ -595,6 +596,7 @@ int main (int argc, char* argv[]) {
         else if (strcmp(command, "ucinewgame") == 0) {
             stop_search();
             reset_transposition_tables();
+            reset_quiet_moves_ordering();
             set_start_position();
         }
         else if (strncmp(command, "position", 8) == 0) {

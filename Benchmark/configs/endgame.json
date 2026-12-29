@@ -1,0 +1,14 @@
+{
+  "name": "endgame_v1.4_vs_v1.3",
+  "mode": "sprt",
+  "games": 1000,
+  "time_control": "8+0.08",
+  "concurrency": 4,
+  "bench_depth": 6,
+  "draw_adjudication": null,
+  "resign_adjudication": null,
+  "engine": {"name": "CleanedChess-v1.4", "version": "1.4", "cmd": "engines/v1.4/UCI.x", "options": {"Hash": 64}},
+  "baseline": {"name": "CleanedChess-v1.3", "version": "1.3", "cmd": "engines/v1.3/UCI.x", "options": {"Hash": 64}},
+  "sprt": {"elo0": 0, "elo1": 10, "alpha": 0.05, "beta": 0.05},
+  "openings": {"positions_file": "configs/endgames.epd"}
+}

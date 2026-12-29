@@ -1,0 +1,12 @@
+{
+  "name": "sprt_tuned_vs_v1.3",
+  "mode": "sprt",
+  "games": 2000,
+  "time_control": "8+0.08",
+  "concurrency": 4,
+  "bench_depth": 6,
+  "engine": {"name": "CleanedChess-tuned", "version": "tuned", "cmd": "engines/tuned/UCI.x", "options": {"Hash": 64}},
+  "baseline": {"name": "CleanedChess-v1.3", "version": "v1.3", "cmd": "engines/v1.3/UCI.x", "options": {"Hash": 64}},
+  "sprt": {"elo0": 0, "elo1": 10, "alpha": 0.05, "beta": 0.05},
+  "openings": {"plies": 10}
+}

@@ -180,26 +180,28 @@ The alpha-beta pruning cuts much more when the best move is searched first. `sco
 
 
 ## Evaluation
-`evaluate` gives the score of a position in hundredths of a pawn, seen from the side to play. It's computed as white minus black, then the sign is changed if black is playing.
+`evaluate` gives the score of a position in hundredths of a pawn, seen from the side to play. It's computed as white minus black, then the sign is changed if black is playing. The weights were chosen by hand until the version 1.3, then adjusted on 4 million positions _(see [Tuning](../Tuning/))_.
 
 #### Game phase
-Each side has an **endgame transition** between 0 _(middle game)_ and 1 _(endgame)_, computed from its own pieces without the pawns : queen 45, rook 20, bishop 10, knight 10. With the pieces of the start _(125)_ the transition is 0, and it grows as the pieces are exchanged.
+The **endgame transition** goes from 0 _(middle game)_ to 1 _(endgame)_. It's computed from the pieces left without the pawns : queen 45, rook 20, bishop 10, knight 10. With the pieces of the start _(125 for each side)_ it's 0, and it grows as the pieces are exchanged.
+* **The piece square tables use the pieces of both sides**, so the two kings are always in the same phase. Until the version 1.3 each side had its own phase, and the king of a side that had lost its queen went to the center in front of the queen of the opponent
+* **The king safety and the mop up use the pieces of the opponent only**, because they are the ones that attack or defend a king
 
 #### The terms
 | Term | What it measures |
 |---|---|
-| Material | pawn 100, knight 300, bishop 320, rook 500, queen 900 |
+| Material | pawn 76, knight 330, bishop 349, rook 545, queen 1003 _(the exchanges in the search keep the values of `Constants.h`)_ |
 | Piece square tables | the bonus of each piece for the square it's on |
 | Pawns | passed pawns and isolated pawns |
 | King safety | pawn shield, king left in the center, open files near the king |
 | Mop up | the king helps to mate in a won endgame |
 
 * **Piece square tables** : one table per piece and per color. The pawns and the kings have a second table for the endgame, and their score is `transition × endgame table + (1 − transition) × middle game table` : the king hides in a corner in the middle game and comes to the center in the endgame, the pawns are pushed in the endgame
-* **Passed pawn** : no opponent pawn in front of it or on the two files next to it. The bonus grows as it gets closer to the promotion : 15, 15, 30, 50, 80, 120
-* **Isolated pawns** : no friendly pawn on the two files next to it. The penalty depends on their number : 10, 25, 50, then 75
-* **Pawn shield** : when the king is on the files a, b, c or f, g, h, each pawn missing in front of it gives a penalty, smaller when the pawn is only one square further. The sum is squared, so two missing pawns cost much more than twice one
-* **King in the center** : when the king is on the files d or e, a penalty up to 50, bigger when the opponent pieces are developed
-* **Open files** : when the opponent has two rooks or a rook and a queen, a file near the king without opponent pawn costs 15 to 25, and 10 to 15 more without friendly pawn on it
+* **Passed pawn** : no opponent pawn in front of it or on the two files next to it. The bonus grows as it gets closer to the promotion : 19, 20, 41, 55, 89, 114
+* **Isolated pawns** : no friendly pawn on the files next to it. The penalty depends on their number : 14, 27, 35, 58, ... Until the version 1.3, a pawn on the files a and h was never seen as isolated
+* **Pawn shield** : when the king is on the files a, b, c or f, g, h, each pawn missing in front of it gives a penalty, smaller when the pawn is only one square further. The penalty is read in a table with their sum _(`pawn_shield_penalties`)_, where several missing pawns cost much more than one
+* **King in the center** : when the king is on the files d or e, a penalty up to 21, bigger when the opponent pieces are developed
+* **Open files** : when the opponent has two rooks or a rook and a queen, the file of the king costs 14 without opponent pawn and 74 more without friendly pawn either, and each file next to it costs 5 and 27 more. Until the version 1.3, the file on the left of the king wasn't looked at
 * The whole king safety is multiplied by `1 − transition of the opponent`, and by 0.6 more when the opponent has no queen : a king doesn't need a shield when there is nothing left to attack it
 * **Mop up** : when a side is ahead by more than two pawns and the opponent has few pieces left, a bonus for bringing its king close to the opponent king and for the opponent king being far from the center, weighted by the transition. The second part read the square of the friendly king until it was corrected after the measures of the version 1.2
 
@@ -223,6 +225,7 @@ The search is driven by global variables declared in `Search.h` :
 |---|---|
 | `forced_think_time_in_ms` | time of the search in ms, 0 to let `choose_think_time` decide |
 | `forced_max_depth` | maximum depth, 0 for no limit |
+| `forced_max_nodes` | maximum number of nodes, 0 for no limit _(used by [Tuning](../Tuning/))_ |
 | `is_search_stop_requested` | set to true from another thread to stop the search |
 | `search_iteration_callback` | function called each time a depth is completed, with the depth, the score and the best move |
 | `search_statistics` | the counters of the last search |

@@ -17,7 +17,7 @@
 /** 
  * A summary of the supported function is given below:
  * 
- * some arrays to define penalties and bonuses for the different pieces
+ * some arrays with the weights of the evaluation, given to the tuner
  * piece_square_tables_evaluation : Function that the score of the piece_square_tables, scoring the positional preferences of the pieces
  * get_adjacent_file_mask : Function to get the mask of the adjacent files, as described in the get pawn mask function
  * get_pawn_mask : Function to get the mask of the pawns, to see if they are isolated, doubled, blocked, etc.
@@ -30,15 +30,27 @@
 
 
 /////////////////////////////////////////////////////////////////////////////////////
+// The weights of the evaluation (in hundredths of a pawn), only given here for the tuner
+/////////////////////////////////////////////////////////////////////////////////////
+extern const int piece_evaluation_values[5];
+extern const int passed_pawn_bonuses[7];
+extern const int isolated_pawn_penalty_by_count[9];
+extern const int pawn_shield_penalties[16];
+extern const int uncastled_king_penalty_max;
+extern const int open_file_penalties[2][2];
+extern const int mop_up_weights[2];
+extern const int king_pawn_shield_scores[6];
+
+
+/////////////////////////////////////////////////////////////////////////////////////
 // Function that the score of the piece_square_tables, scoring the positional preferences of the pieces
 /**
- * @param endgame_white_transition : the endgame score for the white player
- * @param endgame_black_transition : the endgame score for the black player
+ * @param endgame_transition : the phase of the game, the same for both sides (0 with all the pieces of the start, 250 without any piece)
  * @param white_piece_square_tables_score : the score of the white piece_square_tables (a pointer to the score, incremented by the function)
  * @param black_piece_square_tables_score : the score of the black piece_square_tables (a pointer to the score, incremented by the function)
 **/
 /////////////////////////////////////////////////////////////////////////////////////
-void piece_square_tables_evaluation(float endgame_white_transition, float endgame_black_transition, int* white_piece_square_tables_score, int* black_piece_square_tables_score);
+void piece_square_tables_evaluation(int endgame_transition, int* white_piece_square_tables_score, int* black_piece_square_tables_score);
 
 
 /////////////////////////////////////////////////////////////////////////////////////
@@ -84,11 +96,11 @@ int evaluate_pawns(int color, bit_board friendly_pawn_bitboard, bit_board oppone
  * @param color : the color of the player
  * @param friendly_material : the material of the player
  * @param opponent_material : the material of the opponent
- * @param opponent_endgame_transition : the endgame transition of the opponent
+ * @param opponent_endgame_transition : the endgame transition of the opponent (0 with all its pieces of the start, 125 without any piece)
  * @return the score of the mop up
 **/
 /////////////////////////////////////////////////////////////////////////////////////
-int mop_up_score(int color, int friendly_material, int opponent_material, float opponent_endgame_transition);
+int mop_up_score(int color, int friendly_material, int opponent_material, int opponent_endgame_transition);
 
 
 /////////////////////////////////////////////////////////////////////////////////////
@@ -96,14 +108,14 @@ int mop_up_score(int color, int friendly_material, int opponent_material, float 
 /**
  * @param color : the color of the player
  * @param opponent_material : the material of the opponent
- * @param opponent_endgame_transition : the endgame transition of the opponent
+ * @param opponent_endgame_transition : the endgame transition of the opponent (0 with all its pieces of the start, 125 without any piece)
  * @param nb_opponent_queens : the number of opponent queens
  * @param nb_opponent_rooks : the number of opponent rooks
  * @param opponent_PST_score : the score of the opponent piece square tables
  * @return the score of the king pawn shield
 **/
 /////////////////////////////////////////////////////////////////////////////////////
-int king_pawn_shield_score(int color, int opponent_material, float opponent_endgame_transition, int nb_opponent_queens, int nb_opponent_rooks, int opponent_PST_score);
+int king_pawn_shield_score(int color, int opponent_material, int opponent_endgame_transition, int nb_opponent_queens, int nb_opponent_rooks, int opponent_PST_score);
 
 
 /////////////////////////////////////////////////////////////////////////////////////

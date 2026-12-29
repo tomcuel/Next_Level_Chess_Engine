@@ -1,0 +1,136 @@
+{
+  "directory": "results/endgame_v1.4_vs_v1.3_2026-12-29_133148",
+  "date": "2026-12-29 13:31",
+  "config": {
+    "name": "endgame_v1.4_vs_v1.3",
+    "mode": "sprt",
+    "fastchess": "/Users/tomcuel/Documents/Informatique-Code/GitHub/Next_Level_Chess_Engine/Benchmark/tools/fastchess-src/fastchess",
+    "time_control": "8+0.08",
+    "concurrency": 4,
+    "bench_depth": 6,
+    "max_moves": 200,
+    "draw_adjudication": null,
+    "resign_adjudication": null,
+    "engine": {
+      "name": "CleanedChess-v1.4",
+      "version": "1.4",
+      "cmd": "/Users/tomcuel/Documents/Informatique-Code/GitHub/Next_Level_Chess_Engine/Benchmark/engines/v1.4/UCI.x",
+      "book_file": "/Users/tomcuel/Documents/Informatique-Code/GitHub/Next_Level_Chess_Engine/Chess_Engine/Alpha_Beta/Data/Opening_in_Games.txt",
+      "options": {
+        "Hash": 64,
+        "OwnBook": true,
+        "BookPlies": 10
+      },
+      "sha256": "f4d71b85b89c1830c8c418a2bd3e146be2b8c6c49f8ce7d1227d1c3f61a798ba"
+    },
+    "stockfish": {
+      "cmd": "/opt/homebrew/bin/stockfish",
+      "elo_levels": [
+        1320,
+        1400,
+        1600,
+        1800,
+        2000
+      ],
+      "options": {
+        "Threads": 1,
+        "Hash": 16
+      }
+    },
+    "baseline": {
+      "name": "CleanedChess-v1.3",
+      "version": "1.3",
+      "cmd": "/Users/tomcuel/Documents/Informatique-Code/GitHub/Next_Level_Chess_Engine/Benchmark/engines/v1.3/UCI.x",
+      "book_file": "/Users/tomcuel/Documents/Informatique-Code/GitHub/Next_Level_Chess_Engine/Chess_Engine/Alpha_Beta/Data/Opening_in_Games.txt",
+      "options": {
+        "Hash": 64,
+        "OwnBook": true,
+        "BookPlies": 10
+      },
+      "sha256": "44b164a7d1494748827fa42e2155e4c062b31b52a67f4c2fc1561241074467ab"
+    },
+    "sprt": {
+      "elo0": 0,
+      "elo1": 10,
+      "alpha": 0.05,
+      "beta": 0.05
+    },
+    "openings": {
+      "plies": 10,
+      "positions_file": "/Users/tomcuel/Documents/Informatique-Code/GitHub/Next_Level_Chess_Engine/Benchmark/configs/endgames.epd"
+    },
+    "games": 1000,
+    "config_file": "/Users/tomcuel/Documents/Informatique-Code/GitHub/Next_Level_Chess_Engine/Benchmark/configs/endgame.json"
+  },
+  "bench": {
+    "depth": 6,
+    "positions": 10,
+    "nodes": 433381,
+    "quiescence_nodes": 204489,
+    "transposition_hits": 8005,
+    "beta_cutoffs": 44986,
+    "first_move_cutoff_percent": 96,
+    "time_ms": 107,
+    "nps": 4050289
+  },
+  "baseline_bench": {
+    "depth": 6,
+    "positions": 10,
+    "nodes": 351723,
+    "quiescence_nodes": 169254,
+    "transposition_hits": 6439,
+    "beta_cutoffs": 31744,
+    "first_move_cutoff_percent": 96,
+    "time_ms": 85,
+    "nps": 4137917
+  },
+  "fastchess_command": [
+    "/Users/tomcuel/Documents/Informatique-Code/GitHub/Next_Level_Chess_Engine/Benchmark/tools/fastchess-src/fastchess",
+    "-engine",
+    "cmd=/Users/tomcuel/Documents/Informatique-Code/GitHub/Next_Level_Chess_Engine/Benchmark/engines/v1.4/UCI.x",
+    "name=CleanedChess-v1.4",
+    "option.Hash=64",
+    "option.OwnBook=false",
+    "option.BookPlies=10",
+    "-engine",
+    "cmd=/Users/tomcuel/Documents/Informatique-Code/GitHub/Next_Level_Chess_Engine/Benchmark/engines/v1.3/UCI.x",
+    "name=CleanedChess-v1.3",
+    "option.Hash=64",
+    "option.OwnBook=false",
+    "option.BookPlies=10",
+    "-openings",
+    "file=/Users/tomcuel/Documents/Informatique-Code/GitHub/Next_Level_Chess_Engine/Benchmark/configs/endgames.epd",
+    "format=epd",
+    "order=random",
+    "-srand",
+    "20261116",
+    "-sprt",
+    "elo0=0",
+    "elo1=10",
+    "alpha=0.05",
+    "beta=0.05",
+    "model=logistic",
+    "-each",
+    "tc=8+0.08",
+    "-rounds",
+    "500",
+    "-games",
+    "2",
+    "-concurrency",
+    "4",
+    "-maxmoves",
+    "200",
+    "-recover",
+    "-ratinginterval",
+    "0",
+    "-autosaveinterval",
+    "1",
+    "-config",
+    "outname=fastchess_state.json",
+    "-pgnout",
+    "file=games.pgn",
+    "nodes=true",
+    "nps=true",
+    "hashfull=true"
+  ]
+}

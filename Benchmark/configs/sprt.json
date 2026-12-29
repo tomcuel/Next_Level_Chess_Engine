@@ -14,9 +14,9 @@
     }
   },
   "baseline": {
-    "name": "CleanedChess-v1.3",
-    "version": "1.3",
-    "cmd": "engines/v1.3/UCI.x",
+    "name": "CleanedChess-v1.4",
+    "version": "1.4",
+    "cmd": "engines/v1.4/UCI.x",
     "options": {
       "Hash": 64
     }

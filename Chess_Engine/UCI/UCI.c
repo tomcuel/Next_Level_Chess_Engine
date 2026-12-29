@@ -47,7 +47,7 @@
 
 
 #define ENGINE_NAME "Cleaned Chess Engine"
-#define ENGINE_VERSION "1.3"
+#define ENGINE_VERSION "1.4"
 #define ENGINE_AUTHOR "tomcuel"
 #define UCI_LINE_SIZE 16384
 #define DEFAULT_HASH_SIZE_MB 64

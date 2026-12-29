@@ -20,3 +20,7 @@ Benchmark/results/*/fastchess_output.txt
 Benchmark/results/*/fastchess.log
 Benchmark/results/*/config.json
 
+
+# positions generated to tune the evaluation (big, recreated with generate_positions.sh)
+Chess_Engine/Tuning/Data/
+Chess_Engine/Tuning/build/

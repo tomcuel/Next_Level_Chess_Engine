@@ -11,6 +11,7 @@ int start_time;
 bool is_search_canceled;
 int forced_think_time_in_ms = 0; // when it's positive, the search lasts this time instead of the one chosen with the clock of the game
 int forced_max_depth = 0; // when it's positive, the iterative deepening stops after this depth
+long long forced_max_nodes = 0; // when it's positive, the search stops after having visited this number of positions
 volatile bool is_search_stop_requested = false; // set to true from outside of the search to stop it as soon as possible
 void (*search_iteration_callback)(int depth, int score, move best_move_found) = NULL; // called each time a depth is completed
 Search_Statistics search_statistics = {0, 0, 0, 0, 0}; // the counters of the last search
@@ -32,6 +33,9 @@ static bool is_null_move_allowed = true; // false during this check
 static bool is_search_time_over(){
 
     if (is_search_stop_requested){
+        return true;
+    }
+    if (forced_max_nodes > 0 && search_statistics.nodes >= forced_max_nodes){
         return true;
     }
     if ((search_statistics.nodes & 1023) != 0){
@@ -299,7 +303,10 @@ void run_iterative_deepening(move* selected_move, int* selected_score, int* dept
         is_search_canceled = false;
         is_search_stop_requested = false; // this search is needed to have a move to play
         think_time_limit = INT_MAX; // for the depth 1 search so it's not stopped
+        long long max_nodes = forced_max_nodes;
+        forced_max_nodes = 0;
         Search(1, 0, NEGATIVE_INFINITY, POSITIVE_INFINITY, 0);
+        forced_max_nodes = max_nodes;
         int time_passed_during_backup_search = get_time_ms() - backup_search_time;
         printf("time passed during backup search : %d\n", time_passed_during_backup_search);
         *selected_move = best_move_this_iteration;

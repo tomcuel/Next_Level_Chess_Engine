@@ -1,0 +1,65 @@
+{
+  "planned_games": 1000,
+  "played_games": 517,
+  "counted_games": 517,
+  "complete": true,
+  "wins": 104,
+  "draws": 288,
+  "losses": 125,
+  "score": 0.4796905222437137,
+  "opponents": {
+    "CleanedChess-v1.3": {
+      "games": 517,
+      "score": 0.4796905222437137,
+      "stderr": 0.014607868284956962,
+      "elo": -14.12023967047667,
+      "elo_low": -34.11685611214459,
+      "elo_high": 5.783213089240601,
+      "wins": 104,
+      "draws": 288,
+      "losses": 125,
+      "white_points": 126.5,
+      "white_games": 258,
+      "black_points": 121.5,
+      "black_games": 259,
+      "plies": 46682,
+      "rating": null,
+      "average_plies": 90.29400386847195
+    }
+  },
+  "terminations": {
+    "mat": 229,
+    "nulle par matériel insuffisant": 113,
+    "nulle par répétition": 100,
+    "nulle par la règle des 50 coups": 75
+  },
+  "engine_technical_losses": [],
+  "opponent_technical_losses": [],
+  "unfinished_games": 0,
+  "replayed_games": 0,
+  "search": {
+    "searched_moves": 23339,
+    "book_moves": 0,
+    "average_depth": 14.445306139937443,
+    "average_time_ms": 167.62534812973993,
+    "average_nodes": 733519.8359826899,
+    "average_nps": 6934702.269897649,
+    "average_hashfull": 624.8195723895625
+  },
+  "elo_difference": {
+    "elo": -14.12023967047667,
+    "elo_low": -34.11685611214459,
+    "elo_high": 5.783213089240601
+  },
+  "sprt": {
+    "llr": -3.02,
+    "lower": -2.94,
+    "upper": 2.94
+  },
+  "stopped_by_sprt": true,
+  "verdict": {
+    "label": "Résultat non concluant",
+    "detail": "Le test séquentiel rejette l'hypothèse d'un gain, sans que la régression soit établie : la nouvelle version n'est pas meilleure de façon mesurable."
+  },
+  "warnings": []
+}

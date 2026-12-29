@@ -1,0 +1,66 @@
+{
+  "planned_games": 2000,
+  "played_games": 244,
+  "counted_games": 244,
+  "complete": true,
+  "wins": 142,
+  "draws": 55,
+  "losses": 47,
+  "score": 0.694672131147541,
+  "opponents": {
+    "CleanedChess-v1.3": {
+      "games": 244,
+      "score": 0.694672131147541,
+      "stderr": 0.02526501358047615,
+      "elo": 142.80537191632325,
+      "elo_low": 103.8484090728812,
+      "elo_high": 185.50794638491718,
+      "wins": 142,
+      "draws": 55,
+      "losses": 47,
+      "white_points": 86.5,
+      "white_games": 122,
+      "black_points": 83.0,
+      "black_games": 122,
+      "plies": 32433,
+      "rating": null,
+      "average_plies": 132.922131147541
+    }
+  },
+  "terminations": {
+    "arrêt par adjudication (gain)": 189,
+    "nulle par matériel insuffisant": 28,
+    "nulle par répétition": 10,
+    "arrêt par adjudication (nulle)": 10,
+    "nulle par la règle des 50 coups": 7
+  },
+  "engine_technical_losses": [],
+  "opponent_technical_losses": [],
+  "unfinished_games": 0,
+  "replayed_games": 0,
+  "search": {
+    "searched_moves": 14976,
+    "book_moves": 0,
+    "average_depth": 11.523170405982906,
+    "average_time_ms": 168.41105769230768,
+    "average_nodes": 592304.5520833334,
+    "average_nps": 5865271.494504758,
+    "average_hashfull": 607.6676014957264
+  },
+  "elo_difference": {
+    "elo": 142.80537191632325,
+    "elo_low": 103.8484090728812,
+    "elo_high": 185.50794638491718
+  },
+  "sprt": {
+    "llr": 2.97,
+    "lower": -2.94,
+    "upper": 2.94
+  },
+  "stopped_by_sprt": true,
+  "verdict": {
+    "label": "Amélioration significative",
+    "detail": "Le test séquentiel (SPRT) accepte l'hypothèse d'un gain : la nouvelle version est meilleure."
+  },
+  "warnings": []
+}

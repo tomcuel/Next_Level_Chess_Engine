@@ -46,7 +46,7 @@ Benchmark/
 * The UCI engine compiled : `make -C Chess_Engine/UCI`
 * Stockfish : `brew install stockfish` _(expected in `/opt/homebrew/bin/stockfish`, the path can be changed in the configuration)_
 * Fastchess : a git submodule fixed on the version `v1.8.3-alpha`. `git clone --recursive` fetches it with the project, or `git submodule update --init` after a simple clone, then `cd Benchmark/tools/fastchess-src && make -j`
-* The reference version of the sprt mode : `python3 benchmark.py --snapshot v1.3`, from the `Benchmark` folder, once the engine is compiled. The programs of `engines/` aren't in the repository, they are programs compiled for macOS on Apple Silicon
+* The reference version of the sprt mode : `python3 benchmark.py --snapshot v1.4`, from the `Benchmark` folder, once the engine is compiled. The programs of `engines/` aren't in the repository, they are programs compiled for macOS on Apple Silicon
 * Python 3, without any additional package
 
 
@@ -56,7 +56,7 @@ Benchmark/
 | Estimating the Elo against Stockfish | `python3 benchmark.py --config configs/calibration_high.json` |
 | Quick try, 20 games in one minute | `python3 benchmark.py --config configs/quick.json` |
 | Resuming an interrupted campaign, or writing its report again | `python3 benchmark.py --resume results/<folder>` |
-| Keeping the current engine as a reference | `python3 benchmark.py --snapshot v1.3` |
+| Keeping the current engine as a reference | `python3 benchmark.py --snapshot v1.4` |
 | Comparing the current engine to the reference | `python3 benchmark.py --config configs/sprt.json --games 400` |
 | The whole comparison in one command | `./run_sprt.sh <new name> <reference name> [games] [time control]` |
 
@@ -68,13 +68,13 @@ The texts shown in the terminal and the reports are written in French.
 `--snapshot <name>` copies `Chess_Engine/UCI/UCI.x` into `engines/<name>/`. This folder isn't a git repository, so a version is identified by its name and by the fingerprint of its program _(the first 12 characters of its SHA-256, written in every report)_. A name already used is refused : a reference never changes.
 
 #### Trying a change of the engine
-`./run_sprt.sh mobility v1.3 400` does, in this order :
+`./run_sprt.sh mobility v1.4 400` does, in this order :
 1. Compiling the engine
-2. Running the perft, to check the move generation
+2. Running the perft, to check the move generation. If it's wrong, the script stops there
 3. Running the bench, to see if the number of nodes changed
-4. Keeping the engine as `engines/mobility/` if it doesn't exist yet
-5. Writing `configs/experiments/sprt_mobility_vs_v1.3.json`
-6. Running the comparison of `mobility` against `v1.3`
+4. Keeping the engine as `engines/mobility/` if it doesn't exist yet. If this name already holds a different program, the script stops, otherwise the old one would be tested
+5. Writing `configs/experiments/sprt_mobility_vs_v1.4.json`
+6. Running the comparison of `mobility` against `v1.4`
 
 
 ## What a campaign does
@@ -103,7 +103,7 @@ A crash or an illegal move loses the game, and a wrong rule changes the level me
 * **Sanitizers** : games of the engine against itself, compiled with the address and undefined behavior sanitizers
 * **Bench** : the search of 10 fixed positions at a fixed depth. Its number of nodes only depends on the code of the engine. If it changes between two versions, the search has changed. If it doesn't, a difference of speed is only a difference of speed
 
-During the campaigns, every loss of the engine on time, by illegal move or by crash is counted and written in the report. The starting version has none in 300 games against Stockfish, the version 1.3 none in 298.
+During the campaigns, every loss of the engine on time, by illegal move or by crash is counted and written in the report. The starting version has none in 300 games against Stockfish, the version 1.3 none in 298, the version 1.4 none in 300.
 
 
 ## Measuring the Elo : gauntlet mode
@@ -225,6 +225,30 @@ The `bench` command of the engine, on 10 fixed positions at depth 6. These count
 ## Results
 The **starting version** is the last one of [Benchmark_Chess_Engine](https://github.com/tomcuel/Benchmark_Chess_Engine), named `speed2` in the SPRT and `1.2 + speed` in its report. The campaigns of the versions before it are in that repository.
 
+#### Elo of the version 1.4
+Campaign `calibration_v1.4` of 2026-12-29, 300 games at 8 s + 0.08 s, same machine, same conditions and same levels of Stockfish as the version 1.3.
+
+| Metric | Result |
+|---|---:|
+| Estimated Elo (95 % confidence interval) | 2448 ± 56 |
+| Games counted | 300 |
+| Wins | 174 (58.0 %) |
+| Draws | 21 (7.0 %) |
+| Losses | 105 (35.0 %) |
+| Technical losses of the engine | 0 |
+
+| Opponent | Games | W | D | L | Score | Elo difference (95 % interval) |
+|---|---:|---:|---:|---:|---:|---:|
+| SF1800 | 50 | 46 | 2 | 2 | 94.0 % | +478 [+347 ; +1414] |
+| SF2000 | 50 | 40 | 2 | 8 | 82.0 % | +263 [+162 ; +431] |
+| SF2200 | 50 | 36 | 4 | 10 | 76.0 % | +200 [+106 ; +333] |
+| SF2400 | 50 | 32 | 3 | 15 | 67.0 % | +123 [+31 ; +236] |
+| SF2600 | 50 | 17 | 3 | 30 | 37.0 % | −92 [−200 ; −0] |
+| SF2800 | 50 | 3 | 7 | 40 | 13.0 % | −330 [−502 ; −233] |
+
+* Estimated Elo with the white pieces : 2463 ± 78, with the black pieces : 2432 ± 81
+* Endings : 267 adjudications, 18 mates, 15 draws by rule
+
 #### Elo of the version 1.3
 Campaign `calibration_v1.3` of 2026-12-28, 300 games at 8 s + 0.08 s, same machine and same conditions as the starting version, except the levels of Stockfish, moved up _(`calibration_high.json`)_.
 
@@ -278,8 +302,10 @@ Campaign `calibration_speed` of 2026-12-28, 300 games at 8 s + 0.08 s, Apple Sil
 |---|---|---:|---:|---:|---:|
 | calibration_speed | starting version | 300 | 2198 ± 62 | 5 302 843 | 1 447 455 |
 | calibration_v1.3 | 1.3 | 298 | 2351 ± 63 | 5 902 487 | 351 723 |
+| calibration_v1.4 | 1.4 | 300 | 2448 ± 56 | 5 812 170 | 433 381 |
 
-The difference is +153 Elo with a combined margin of ±88 : four times fewer nodes for the same depth.
+* Version 1.3 : +153 Elo with a combined margin of ±88, four times fewer nodes for the same depth
+* Version 1.4 : +97 Elo with a combined margin of ±84, from the evaluation only
 
 #### SPRT of each change
 Each version contains the previous ones, and played against the previous one.
@@ -287,8 +313,18 @@ Each version contains the previous ones, and played against the previous one.
 | New version | Reference | Change | Games | W / D / L | Elo difference | Verdict |
 |---|---|---|---:|---:|---:|---|
 | search | speed2 | null move, killer moves and history, reductions, quiescence pruning, small windows | 208 | 157 / 41 / 10 | +306 [+259 ; +365] | improvement |
+| tuned | v1.3 | one game phase, edge files, weights adjusted by the tuner | 244 | 142 / 55 / 47 | +143 [+104 ; +186] | improvement |
 
-* `speed2` is the starting version, and the version 1.3 is `search` with its version number changed
+* `speed2` is the starting version, the version 1.3 is `search` with its version number changed, and the version 1.4 is `tuned` with its version number changed
+
+#### Endgame match
+Most games are stopped by the adjudications before the endgame, so it's measured apart : `configs/endgame.json` starts from 1000 balanced endgames _(`endgames.epd`, at most two pieces for each side without the pawns)_ and plays them to the end, without adjudication. The positions come from self-play games that weren't used for the tuning.
+
+| New version | Reference | Games | W / D / L | Elo difference | Verdict |
+|---|---|---:|---:|---:|---|
+| 1.4 | 1.3 | 517 | 104 / 288 / 125 | −14 [−34 ; +6] | not conclusive |
+
+The SPRT excluded a gain of 10 Elo : the version 1.4 is better before the endgame, not in it.
 
 #### How to read these numbers
 * The Elo depends on the time control, on the machine and on the calibration of Stockfish limited in strength : it's used to follow the engine over time, it isn't an official rating
@@ -318,7 +354,7 @@ A field left out takes its default value, so a configuration can be short.
 | `stockfish` | gauntlet mode : `cmd`, `elo_levels` and `options` |
 | `baseline` | sprt mode : the reference version, same fields as `engine` |
 | `sprt` | sprt mode : `elo0`, `elo1`, `alpha`, `beta` |
-| `openings` | sprt mode : `plies`, the number of half-moves imposed |
+| `openings` | sprt mode : `plies`, the number of half-moves imposed, or `positions_file`, a file with one starting position per line _(EPD)_ used instead of the book |
 
 The relative paths start from the `Benchmark` folder.
 
@@ -326,9 +362,11 @@ The relative paths start from the `Benchmark` folder.
 | File | Content |
 |---|---|
 | `calibration_speed.json` | 6 levels from 1600 to 2600, 300 games, the one used for the starting version |
-| `calibration_high.json` | 6 levels from 1800 to 2800, 300 games, the one used for the version 1.3 |
+| `calibration_high.json` | 6 levels from 1800 to 2800, 300 games, the one used since the version 1.3 |
+| `endgame.json` | the version 1.4 against the 1.3 on balanced endgames played to the end, 1000 games at most _(33 minutes for 517 games)_ |
+| `endgames.epd` | the starting positions of the endgame match |
 | `quick.json` | 20 games at 2 s + 0.02 s, to check that everything works |
-| `sprt.json` | the current engine against `engines/v1.3` |
+| `sprt.json` | the current engine against `engines/v1.4` |
 | `experiments/` | the configuration of each SPRT already played |
 
 Testing another setting of the engine doesn't need any change in the code : a copy of a configuration with other `options` _(a hash of 16 MB, a book of 4 half-moves, ...)_ is a new campaign.
@@ -353,7 +391,7 @@ A report has these parts : the result, the campaign _(date, version, configurati
 
 
 ## Limitations
-* **The scale is the one of Stockfish limited in strength**, which plays weak moves on purpose and doesn't play like a human of the same rating. Few games are drawn _(6 % for the starting version, 5 % for the 1.3)_
+* **The scale is the one of Stockfish limited in strength**, which plays weak moves on purpose and doesn't play like a human of the same rating. Few games are drawn _(6 % for the starting version, 5 % for the 1.3, 7 % for the 1.4)_
 * **One time control and one machine.** The level at 8 s + 0.08 s isn't the level at 5 minutes, and another machine gives another speed
 * The counters of cutoffs and of the transposition table come from the bench, not from the games
 * The sprt mode doesn't measure the opening book

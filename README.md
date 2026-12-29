@@ -1,11 +1,11 @@
 # Next Level Chess Engine
-> A chess engine written in C, with the UCI protocol and an automated benchmark that measures its level. The current version, 1.3, is estimated at **2351 ± 63 Elo** against Stockfish limited in strength (8 s + 0.08 s per move).
+> A chess engine written in C, with the UCI protocol and an automated benchmark that measures its level. The current version, 1.4, is estimated at **2448 ± 56 Elo** against Stockfish limited in strength (8 s + 0.08 s per move).
 
 This repository starts from the last version of [Benchmark_Chess_Engine](https://github.com/tomcuel/Benchmark_Chess_Engine), my original engine with its bugs and its speed corrected, estimated at **2198 ± 62 Elo**. Everything before it is in that repository. Here, the goal is to make it as strong as possible : first a modern search _(done)_, then a real evaluation, in the way of Stockfish _(to do)_.
 
 | | |
 |---|---|
-| Estimated level | 2351 ± 63 Elo _(298 short games against Stockfish limited from 1800 to 2800)_ |
+| Estimated level | 2448 ± 56 Elo _(300 short games against Stockfish limited from 1800 to 2800)_ |
 | Speed | 5 900 000 positions per second, depth 11.0 on average in 170 ms |
 | Reliability | 0 loss on time, illegal move or crash in 298 games |
 | Language | C for the engine _(standard library only)_, Python 3 for the benchmark _(no package)_ |
@@ -29,13 +29,14 @@ Next_Level_Chess_Engine/
 ├── Chess_Engine/
 │   ├── Alpha_Beta/       # the search, the evaluation, the move ordering, the transposition table, the opening book
 │   ├── Game_Treatment/   # the board, the move generation, the log of the game, the FEN positions
+│   ├── Tuning/           # the programs that adjust the weights of the evaluation on millions of positions
 │   ├── UCI/              # the programs : the UCI engine, the perft check, the self-play check
 │   └── Useful/           # the types, the constants and the functions unrelated to chess
 │
 └── Benchmark/            # the tournaments against Stockfish, the Elo estimation, the SPRT tests, the reports
 ```
 
-Each folder has its own README : [Game_Treatment](./Chess_Engine/Game_Treatment/), [Alpha_Beta](./Chess_Engine/Alpha_Beta/), [UCI](./Chess_Engine/UCI/), [Useful](./Chess_Engine/Useful/), [Benchmark](./Benchmark/).
+Each folder has its own README : [Game_Treatment](./Chess_Engine/Game_Treatment/), [Alpha_Beta](./Chess_Engine/Alpha_Beta/), [Tuning](./Chess_Engine/Tuning/), [UCI](./Chess_Engine/UCI/), [Useful](./Chess_Engine/Useful/), [Benchmark](./Benchmark/).
 
 
 ## To run this project
@@ -49,7 +50,7 @@ In the root of the project folder :
 | Measuring the search on 10 fixed positions | `./Chess_Engine/UCI/UCI.x bench 6` |
 | Watching the engine play against itself | `./Chess_Engine/UCI/Engine_Check.x 1000 16 42` |
 | Measuring its level _(from the `Benchmark` folder, about 25 minutes)_ | `python3 benchmark.py --config configs/calibration_high.json` |
-| Comparing a change to the version 1.3 _(from the `Benchmark` folder)_ | `./run_sprt.sh <new name> v1.3` |
+| Comparing a change to the version 1.4 _(from the `Benchmark` folder)_ | `./run_sprt.sh <new name> v1.4` |
 
 The benchmark needs Python 3, Stockfish and Fastchess, see [Benchmark](./Benchmark/).
 
@@ -145,9 +146,10 @@ Choosing a level :
 
 #### Evaluation
 In hundredths of a pawn, seen from the side to play :
-* **Material** : pawn 100, knight 300, bishop 320, rook 500, queen 900
+* **Weights adjusted on 4 million positions** of games played by the engine against itself, see [Tuning](./Chess_Engine/Tuning/)
+* **Material** : pawn 76, knight 330, bishop 349, rook 545, queen 1003
 * **Piece square tables** : a bonus for each piece depending on its square, with a second table for the endgame for the pawns and the king, blended as the pieces are exchanged
-* **Pawn structure** : passed pawns _(up to 120 near the promotion)_, isolated pawns
+* **Pawn structure** : passed pawns _(up to 114 near the promotion)_, isolated pawns
 * **King safety** : pawns in front of the castled king, penalty for a king left in the center, open files near the king, all of it weighted by what the opponent has left to attack
 * **Won endgames** : the king is brought close to the opponent king to help the mate
 
@@ -161,7 +163,10 @@ In hundredths of a pawn, seen from the side to play :
 
 
 ## What changed since Benchmark_Chess_Engine
-Only the search. The board, the move generation and the evaluation are the same. All these changes were added and tested at once, so what each one brings isn't known :
+The board and the move generation are the same.
+
+#### Version 1.3 : the search
+All these changes were added and tested at once, so what each one brings isn't known :
 
 * **Null move pruning**, checked again with real moves because of the zugzwangs
 * **Killer moves and history** to order the quiet moves
@@ -178,49 +183,59 @@ Only the search. The board, the move generation and the evaluation are the same.
 
 **+306 Elo [+259 ; +365]** in 208 games against the starting version _(157 wins, 41 draws, 10 losses)_. How it works is explained in [Alpha_Beta](./Chess_Engine/Alpha_Beta/).
 
+#### Version 1.4 : the evaluation
+The terms are the same, but two errors were corrected and the weights were adjusted. These changes were tested at once too :
+
+* **One game phase for both sides**, instead of one for each side
+* **The edge of the board** : the isolated pawns on the files a and h, and the open file on the left of the king, weren't seen
+* **Weights adjusted automatically** _(Texel tuning)_ on 4 068 112 quiet positions, from 44 589 games of the engine against itself
+
+**+143 Elo [+104 ; +186]** in 244 games against the version 1.3 _(142 wins, 55 draws, 47 losses)_. **It doesn't come from the endgame** : in 517 games started from balanced endgames and played to the end, the difference is −14 Elo [−34 ; +6].
+
 
 ## Results
 
-#### Version 1.3 against Stockfish limited in strength
+#### Version 1.4 against Stockfish limited in strength
 | Metric | Result |
 |---|---:|
-| Estimated Elo (95 % confidence interval) | 2351 ± 63 |
-| Games counted | 298 |
-| Wins | 154 (51.7 %) |
-| Draws | 14 (4.7 %) |
-| Losses | 130 (43.6 %) |
+| Estimated Elo (95 % confidence interval) | 2448 ± 56 |
+| Games counted | 300 |
+| Wins | 174 (58.0 %) |
+| Draws | 21 (7.0 %) |
+| Losses | 105 (35.0 %) |
 | Technical losses of the engine | 0 |
 
-| Opponent | Games | W | D | L | Score | Score of the starting version |
+| Opponent | Games | W | D | L | Score | Score of the version 1.3 |
 |---|---:|---:|---:|---:|---:|---:|
-| Stockfish 1800 | 49 | 41 | 0 | 8 | 83.7 % | 77.0 % |
-| Stockfish 2000 | 50 | 38 | 3 | 9 | 79.0 % | 60.0 % |
-| Stockfish 2200 | 50 | 33 | 1 | 16 | 67.0 % | 59.0 % |
-| Stockfish 2400 | 50 | 19 | 2 | 29 | 40.0 % | 37.0 % |
-| Stockfish 2600 | 50 | 19 | 1 | 30 | 39.0 % | 18.0 % |
-| Stockfish 2800 | 49 | 4 | 7 | 38 | 15.3 % | |
+| Stockfish 1800 | 50 | 46 | 2 | 2 | 94.0 % | 83.7 % |
+| Stockfish 2000 | 50 | 40 | 2 | 8 | 82.0 % | 79.0 % |
+| Stockfish 2200 | 50 | 36 | 4 | 10 | 76.0 % | 67.0 % |
+| Stockfish 2400 | 50 | 32 | 3 | 15 | 67.0 % | 40.0 % |
+| Stockfish 2600 | 50 | 17 | 3 | 30 | 37.0 % | 39.0 % |
+| Stockfish 2800 | 50 | 3 | 7 | 40 | 13.0 % | 15.3 % |
 
-The engine is ahead up to 2200, and behind from 2400. The levels were moved up for this version, because the ones under 1800 would have been almost all won.
+The engine is ahead up to 2400, and behind from 2600.
 
-**This number probably favors the engine** : of the 300 games played, 258 were stopped by the resign adjudication _(both engines agree on an advantage of 7 pawns or more during 4 moves)_. A clear advantage is counted as a win without being played until the end, and the endgame is the phase where the evaluation is the weakest : in a game played until the end against Stockfish 2100, the starting version was ahead in the middle game and lost the endgame.
+**This number probably favors the engine** : of the 300 games played, 261 were stopped by the resign adjudication _(both engines agree on an advantage of 7 pawns or more during 4 moves)_. A clear advantage is counted as a win without being played until the end, and the endgame is the phase where the evaluation is the weakest.
 
 #### Evolution of the versions
 | Version | Content | Estimated Elo | Games | Positions per second | Nodes of the bench |
 |---|---|---:|---:|---:|---:|
 | Starting version | the last version of Benchmark_Chess_Engine | 2198 ± 62 | 300 | 5 302 843 | 1 447 455 |
 | 1.3 | + the new search | 2351 ± 63 | 298 | 5 902 487 | 351 723 |
+| 1.4 | + the tuned evaluation | 2448 ± 56 | 300 | 5 812 170 | 433 381 |
 
 * The new search brings +153 Elo against Stockfish, with a combined margin of ±88, and +306 when the two versions play each other : the differences between two versions of the same engine are bigger than against another opponent. The levels of Stockfish weren't the same _(1600 to 2600, then 1800 to 2800)_
+* The tuned evaluation brings +97 Elo against Stockfish, with a combined margin of ±84 and the same levels, and +143 against the version 1.3
 * This Elo depends on the time control, on the machine and on the calibration of Stockfish limited in strength : it isn't an official rating
 
 
 ## What comes next
 Each step is kept only if a SPRT validates it :
 
-1. **Tuning the evaluation** : adjusting its weights automatically on many positions _(Texel tuning)_, instead of by hand
-2. **The missing terms** : mobility, bishop pair, rooks on open files, doubled and backward pawns, and the endgame
-3. **A small neural network (NNUE)** in place of the handwritten evaluation, like Stockfish does
-4. **Time management and several threads**
+1. **The missing terms** : different weights in the middle game and in the endgame for all the pieces, mobility, bishop pair, rooks on open files, doubled and backward pawns, and the endgame
+2. **A small neural network (NNUE)** in place of the handwritten evaluation, like Stockfish does
+3. **Time management and several threads**
 
 
 ## Limitations
@@ -231,7 +246,7 @@ Each step is kept only if a SPRT validates it :
 * The time given to a move doesn't depend on the position
 * One thread only
 * The transposition table never gives back a score of exactly 0 or −1 : these positions are searched again
-* ±63 Elo with 300 games, on one machine, one time control and one family of opponents
+* ±56 Elo with 300 games, on one machine, one time control and one family of opponents
 
 
 ## Structure of the code

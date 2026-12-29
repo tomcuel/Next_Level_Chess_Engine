@@ -110,6 +110,10 @@ def load_config(path, games=None):
         config["baseline"] = _prepare_engine(values.get("baseline"), "baseline")
         if config["baseline"]["name"] == config["engine"]["name"]:
             config["baseline"]["name"] += "_baseline"
+        if config["openings"].get("positions_file"):
+            config["openings"]["positions_file"] = str(resolve_path(config["openings"]["positions_file"]))
+            if not Path(config["openings"]["positions_file"]).is_file():
+                raise ConfigError(f"Positions de départ introuvables : {config['openings']['positions_file']}")
 
     if games is not None:
         config["games"] = games

@@ -7,9 +7,17 @@ cd "$(dirname "$0")"
 NEW="$1"; BASE="$2"; GAMES="${3:-400}"; TC="${4:-8+0.08}"
 if [ -z "$NEW" ] || [ -z "$BASE" ]; then echo "usage : $0 <nouvelle version> <référence> [parties] [cadence]"; exit 2; fi
 make -C ../Chess_Engine/UCI > /dev/null
-../Chess_Engine/UCI/Perft.x | tail -1
-../Chess_Engine/UCI/UCI.x bench 6 | tail -1
-if [ ! -d "engines/$NEW" ]; then python3 benchmark.py --snapshot "$NEW"; fi
+# la sortie est gardée avant d'être coupée : avec « | tail », un échec du perft serait caché et la comparaison partirait quand même
+PERFT=$(../Chess_Engine/UCI/Perft.x) || { echo "$PERFT"; echo "Erreur : le perft est faux, la comparaison n'est pas lancée"; exit 1; }
+echo "$PERFT" | tail -1
+BENCH=$(../Chess_Engine/UCI/UCI.x bench 6) || { echo "Erreur : le bench a échoué"; exit 1; }
+echo "$BENCH" | tail -1
+# un nom déjà pris n'est accepté que pour le même programme, sinon c'est l'ancien qui serait testé
+if [ ! -d "engines/$NEW" ]; then
+    python3 benchmark.py --snapshot "$NEW"
+elif ! cmp -s ../Chess_Engine/UCI/UCI.x "engines/$NEW/UCI.x"; then
+    echo "Erreur : engines/$NEW contient un autre programme que celui qui vient d'être compilé, choisis un autre nom"; exit 1
+fi
 CONFIG="configs/experiments/sprt_${NEW}_vs_${BASE}.json"
 cat > "$CONFIG" <<JSON
 {

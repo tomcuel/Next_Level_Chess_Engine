@@ -84,11 +84,16 @@ def build_command(config, campaign_dir):
         # mêmes ouvertures imposées aux deux versions : leur propre livre est coupé
         command += _own_engine_arguments(config["engine"], use_own_book=False)
         command += _own_engine_arguments(config["baseline"], use_own_book=False)
-        plies = config["openings"]["plies"]
-        count = write_openings(config["engine"]["book_file"], Path(campaign_dir) / OPENINGS_FILE, plies)
-        if count == 0:
-            raise RuntimeError("Aucune ouverture n'a pu être tirée du livre du moteur.")
-        command += ["-openings", f"file={OPENINGS_FILE}", "format=pgn", "order=random", f"plies={plies}"]
+        positions_file = config["openings"].get("positions_file")
+        if positions_file:
+            # positions de départ données telles quelles (des finales par exemple), une par ligne
+            command += ["-openings", f"file={positions_file}", "format=epd", "order=random"]
+        else:
+            plies = config["openings"]["plies"]
+            count = write_openings(config["engine"]["book_file"], Path(campaign_dir) / OPENINGS_FILE, plies)
+            if count == 0:
+                raise RuntimeError("Aucune ouverture n'a pu être tirée du livre du moteur.")
+            command += ["-openings", f"file={OPENINGS_FILE}", "format=pgn", "order=random", f"plies={plies}"]
         command += ["-srand", str(config.get("seed", 20261116))]
         sprt = config["sprt"]
         command += ["-sprt", f"elo0={sprt['elo0']}", f"elo1={sprt['elo1']}", f"alpha={sprt['alpha']}",
@@ -117,7 +122,8 @@ def run(command, campaign_dir, total_games, already_played=0, progress=print):
     campaign_dir = Path(campaign_dir)
     finished = already_played
     interrupted = False
-    with open(campaign_dir / OUTPUT_FILE, "a", encoding="utf-8") as output:
+    # buffering=1 : chaque ligne est écrite tout de suite, pour pouvoir suivre la campagne depuis un autre terminal
+    with open(campaign_dir / OUTPUT_FILE, "a", encoding="utf-8", buffering=1) as output:
         process = subprocess.Popen(command, cwd=campaign_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    text=True, errors="replace")
         try:

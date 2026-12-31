@@ -90,7 +90,7 @@ The names above are the ones of the interface of BanksiaGUI 0.58 in English. The
 
 A few things to know :
 * **A time control with a clock** is the best choice : the engine shares its time over the game. With a fixed time per move, it thinks exactly this time at every move
-* **Its first 10 half-moves** come from its opening book and are drawn at random, so it doesn't always play the same opening
+* **Its first moves** come from its opening book _(20 half-moves at most)_ and are drawn at random, so it doesn't always play the same opening
 * **The level measured (about 2350)** was at 8 s + 0.08 s per move : with more time it searches deeper, it's at least as strong
 * **The option `Hash`** _(64 MB)_ can be changed in the settings, page **Engines**, button **Configure**. The other options of the engine are described in [UCI](./Chess_Engine/UCI/#options)
 * The engine finds its opening book by itself, from wherever the interface launches it
@@ -154,8 +154,8 @@ In hundredths of a pawn, seen from the side to play :
 * **Won endgames** : the king is brought close to the opponent king to help the mate
 
 #### Opening book
-* 3536 openings of 12 half-moves taken from 7756 master games, loaded in memory at the start
-* A move is picked at random among the ones the book knows in the position, on the first 10 half-moves by default : it gives a direction to the opening and makes the games different, without reciting whole games
+* 5182 positions taken from 7749 master games, up to 20 half-moves, with the moves checked by Stockfish
+* A move is picked at random among the ones the book knows in the position, whatever the order of the moves that led to it. The moves played often and with good results have more chances
 
 #### Time
 * With the clocks of the game : `time remaining / 30 + 3/4 of the increment`, never more than half of the time remaining, minus a margin of 30 ms for the communication
@@ -191,6 +191,9 @@ The terms are the same, but two errors were corrected and the weights were adjus
 * **Weights adjusted automatically** _(Texel tuning)_ on 4 068 112 quiet positions, from 44 589 games of the engine against itself
 
 **+143 Elo [+104 ; +186]** in 244 games against the version 1.3 _(142 wins, 55 draws, 47 losses)_. **It doesn't come from the endgame** : in 517 games started from balanced endgames and played to the end, the difference is −14 Elo [−34 ; +6].
+
+#### Tried and not kept : separate weights for the endgame
+Different weights in the middle game and in the endgame for all the pieces and the passed pawns, with a stronger mop up against a lone king : **+4 Elo [−14 ; +22]** in 874 games against the version 1.4, and **−16 Elo [−38 ; +5]** in 360 endgames. No gain was measured, so the engine stays at the version 1.4.
 
 
 ## Results
@@ -233,7 +236,7 @@ The engine is ahead up to 2400, and behind from 2600.
 ## What comes next
 Each step is kept only if a SPRT validates it :
 
-1. **The missing terms** : different weights in the middle game and in the endgame for all the pieces, mobility, bishop pair, rooks on open files, doubled and backward pawns, and the endgame
+1. **The missing terms** : endgame knowledge, passed pawns, mobility, bishop pair, rooks on open files, doubled and backward pawns _(details in the [plan](Benchmark/PLAN.md))_
 2. **A small neural network (NNUE)** in place of the handwritten evaluation, like Stockfish does
 3. **Time management and several threads**
 

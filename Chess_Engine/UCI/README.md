@@ -47,7 +47,7 @@ id name Cleaned Chess Engine 1.4
 id author tomcuel
 option name Hash type spin default 64 min 1 max 1024
 option name OwnBook type check default true
-option name BookPlies type spin default 10 min 0 max 12
+option name BookPlies type spin default 20 min 0 max 20
 option name BookFile type string default <empty>
 option name Seed type spin default 0 min 0 max 2147483647
 option name Move Overhead type spin default 30 min 0 max 5000
@@ -98,8 +98,8 @@ The unknown commands are ignored, as the protocol asks.
 |---|---:|---|
 | `Hash` | 64 | size of the transposition table in MB, from 1 to 1024. The table is emptied when it changes |
 | `OwnBook` | true | use of the opening book |
-| `BookPlies` | 10 | number of half-moves taken from the book, from 0 to 12 |
-| `BookFile` | | another file for the opening book, it's loaded at once and the number of lines is answered |
+| `BookPlies` | 20 | number of half-moves during which the book is used, from 0 to 20 |
+| `BookFile` | | another file for the opening book, made by `build_opening_book.py`. It's loaded at once and the number of positions is answered |
 | `Seed` | 0 | seed of the random choices in the book, to play the same games again |
 | `Move Overhead` | 30 | time in ms kept at each move for the communication with the other program |
 
@@ -143,7 +143,7 @@ One `info` line each time a depth is completed, then `bestmove` :
 #### How the program is built
 * **The search runs in its own thread.** The main thread keeps reading the commands, so `stop` and `isready` are answered during a search. `stop` sets `is_search_stop_requested` and waits for the end of the thread. Every command that changes the position or an option stops the search first
 * **The standard output is kept for the protocol.** The search still has its `printf` from the time it was run in a terminal : at the start, the program redirects them to nowhere and writes its answers through a copy of the output. `debug on` sends them to the error output
-* **The opening book is found from the place of the program** _(`<...>/UCI/UCI.x` gives `<...>/Alpha_Beta/Data/Opening_in_Games.txt`)_, so the engine works from any directory
+* **The opening book is found from the place of the program** _(`<...>/UCI/UCI.x` gives `<...>/Alpha_Beta/Data/Opening_Book.txt`)_, so the engine works from any directory
 * **Each `position` command rebuilds the whole game** : the starting position, then all the moves. The log of the game is then complete, which the search needs to see the repetitions
 * **When the input is closed during a search**, the search is finished and its move is given before leaving, so `printf '...go depth 5\n' | ./UCI.x` works
 

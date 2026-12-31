@@ -155,8 +155,8 @@ The difference between two Elo estimations is too vague to judge a change : with
 
 #### The conditions
 * The version tested plays against a reference kept in `engines/`, with the same time control and the same hash
-* **Same openings for both.** `openings.pgn` is made from the opening book of the engine : its 2594 different starts of 10 half-moves. Each one is played twice with the colors reversed, so an opening that favors one side favors each version once
-* **The own book of the engines is turned off** : this mode measures the search and the evaluation, not the book
+* **Same openings for both.** `openings.pgn` is made from `Opening_in_Games.txt`, the first opening book of the engine : its 2594 different starts of 10 half-moves. Each one is played twice with the colors reversed, so an opening that favors one side favors each version once
+* **The own book of the engines is turned off** : this mode measures the search and the evaluation, not the book. To compare two books, `own_books` lets each version start from the initial position with its own one
 * The openings are drawn at random with a fixed seed, so a campaign can be played again in the same order
 
 #### The sequential test
@@ -308,14 +308,16 @@ Campaign `calibration_speed` of 2026-12-28, 300 games at 8 s + 0.08 s, Apple Sil
 * Version 1.4 : +97 Elo with a combined margin of ±84, from the evaluation only
 
 #### SPRT of each change
-Each version contains the previous ones, and played against the previous one.
+Each version kept contains the previous ones, and played against the previous one.
 
 | New version | Reference | Change | Games | W / D / L | Elo difference | Verdict |
 |---|---|---|---:|---:|---:|---|
 | search | speed2 | null move, killer moves and history, reductions, quiescence pruning, small windows | 208 | 157 / 41 / 10 | +306 [+259 ; +365] | improvement |
 | tuned | v1.3 | one game phase, edge files, weights adjusted by the tuner | 244 | 142 / 55 / 47 | +143 [+104 ; +186] | improvement |
+| phases | v1.4 | middle game and endgame weights for all the pieces and the passed pawns, stronger mop up against a lone king | 874 | 275 / 335 / 264 | +4 [−14 ; +22] | not conclusive, **not kept** |
 
 * `speed2` is the starting version, the version 1.3 is `search` with its version number changed, and the version 1.4 is `tuned` with its version number changed
+* The match of `phases` was stopped by hand before its 2000 games. The change is saved in `phases.patch`, in the folder of the match
 
 #### Endgame match
 Most games are stopped by the adjudications before the endgame, so it's measured apart : `configs/endgame.json` starts from 1000 balanced endgames _(`endgames.epd`, at most two pieces for each side without the pawns)_ and plays them to the end, without adjudication. The positions come from self-play games that weren't used for the tuning.
@@ -323,8 +325,9 @@ Most games are stopped by the adjudications before the endgame, so it's measured
 | New version | Reference | Games | W / D / L | Elo difference | Verdict |
 |---|---|---:|---:|---:|---|
 | 1.4 | 1.3 | 517 | 104 / 288 / 125 | −14 [−34 ; +6] | not conclusive |
+| phases | 1.4 | 360 | 56 / 231 / 73 | −16 [−38 ; +5] | not conclusive |
 
-The SPRT excluded a gain of 10 Elo : the version 1.4 is better before the endgame, not in it.
+The SPRT excluded a gain of 10 Elo both times : the version 1.4 is better before the endgame, not in it, and separate weights for the endgame don't improve it either.
 
 #### How to read these numbers
 * The Elo depends on the time control, on the machine and on the calibration of Stockfish limited in strength : it's used to follow the engine over time, it isn't an official rating
@@ -354,7 +357,7 @@ A field left out takes its default value, so a configuration can be short.
 | `stockfish` | gauntlet mode : `cmd`, `elo_levels` and `options` |
 | `baseline` | sprt mode : the reference version, same fields as `engine` |
 | `sprt` | sprt mode : `elo0`, `elo1`, `alpha`, `beta` |
-| `openings` | sprt mode : `plies`, the number of half-moves imposed, or `positions_file`, a file with one starting position per line _(EPD)_ used instead of the book |
+| `openings` | sprt mode : `plies`, the number of half-moves imposed, or `positions_file`, a file with one starting position per line _(EPD)_ used instead of the book, or `own_books`, true to let each version use its own book |
 
 The relative paths start from the `Benchmark` folder.
 
@@ -363,7 +366,8 @@ The relative paths start from the `Benchmark` folder.
 |---|---|
 | `calibration_speed.json` | 6 levels from 1600 to 2600, 300 games, the one used for the starting version |
 | `calibration_high.json` | 6 levels from 1800 to 2800, 300 games, the one used since the version 1.3 |
-| `endgame.json` | the version 1.4 against the 1.3 on balanced endgames played to the end, 1000 games at most _(33 minutes for 517 games)_ |
+| `endgame.json` | `engines/phases` against `engines/v1.4` on balanced endgames played to the end, 1000 games at most _(about 17 games per minute)_ |
+| `book.json` | the new opening book against the one of the version 1.4, each version with its own book, 1000 games at most. Not played yet |
 | `endgames.epd` | the starting positions of the endgame match |
 | `quick.json` | 20 games at 2 s + 0.02 s, to check that everything works |
 | `sprt.json` | the current engine against `engines/v1.4` |
@@ -394,6 +398,7 @@ A report has these parts : the result, the campaign _(date, version, configurati
 * **The scale is the one of Stockfish limited in strength**, which plays weak moves on purpose and doesn't play like a human of the same rating. Few games are drawn _(6 % for the starting version, 5 % for the 1.3, 7 % for the 1.4)_
 * **One time control and one machine.** The level at 8 s + 0.08 s isn't the level at 5 minutes, and another machine gives another speed
 * The counters of cutoffs and of the transposition table come from the bench, not from the games
-* The sprt mode doesn't measure the opening book
+* The sprt mode doesn't measure the opening book, except with `own_books`
+* The versions up to 1.4 need the first opening book : `"book_file": "../Chess_Engine/Alpha_Beta/Data/Opening_in_Games.txt"` in their configuration. The campaigns against Stockfish up to 1.4 were played with it
 * The machine mustn't be loaded during a campaign, otherwise the engines lose think time and games on time
 * 300 games take 24 minutes and give ±63 : going to ±25 would need about 1500 games, two hours

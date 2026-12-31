@@ -51,7 +51,7 @@
 #define ENGINE_AUTHOR "tomcuel"
 #define UCI_LINE_SIZE 16384
 #define DEFAULT_HASH_SIZE_MB 64
-#define DEFAULT_BOOK_PLIES 10
+#define DEFAULT_BOOK_PLIES NUMBER_OF_OPENING_MOVES
 #define DEFAULT_MOVE_OVERHEAD_MS 30
 
 
@@ -409,11 +409,8 @@ static void treat_setoption_command(const char* command) {
     }
     else if (name_size == strlen("BookFile") && strncasecmp(name, "BookFile", name_size) == 0) {
         set_opening_book_path(value_text);
-        // the book is read by playing its moves on the board from the start position, so the position has to be set again after it
-        set_start_position();
         load_opening_book();
-        set_start_position();
-        uci_print("info string opening book : %d lines loaded\n", get_number_of_opening_book_lines());
+        uci_print("info string opening book : %d positions loaded\n", get_number_of_opening_book_positions());
     }
     else if (name_size == strlen("Seed") && strncasecmp(name, "Seed", name_size) == 0) {
         // the seed of the random choices in the opening book, to be able to play the same games again
@@ -509,7 +506,7 @@ static void treat_bench_command(const char* command) {
 }
 
 
-// Function to find the file of the opening book from the place of the program (<...>/UCI/UCI.x -> <...>/Alpha_Beta/Data/Opening_in_Games.txt)
+// Function to find the file of the opening book from the place of the program (<...>/UCI/UCI.x -> <...>/Alpha_Beta/Data/Opening_Book.txt)
 // so the engine can be launched from any directory
 static void find_opening_book_path(const char* program_path) {
 
@@ -523,7 +520,7 @@ static void find_opening_book_path(const char* program_path) {
     }
     *last_separator = '\0';
     char book_path[PATH_MAX + 64];
-    snprintf(book_path, sizeof(book_path), "%s/../Alpha_Beta/Data/Opening_in_Games.txt", real_path);
+    snprintf(book_path, sizeof(book_path), "%s/../Alpha_Beta/Data/Opening_Book.txt", real_path);
     if (access(book_path, R_OK) == 0) {
         set_opening_book_path(book_path);
     }

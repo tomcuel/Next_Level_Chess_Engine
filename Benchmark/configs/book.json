@@ -1,0 +1,12 @@
+{
+  "name": "book_vs_v1.4",
+  "mode": "sprt",
+  "games": 1000,
+  "time_control": "8+0.08",
+  "concurrency": 2,
+  "bench_depth": 6,
+  "engine": {"name": "CleanedChess-book", "version": "book", "cmd": "engines/book/UCI.x", "book_file": "../Chess_Engine/Alpha_Beta/Data/Opening_Book.txt", "options": {"Hash": 64, "BookPlies": 20}},
+  "baseline": {"name": "CleanedChess-v1.4", "version": "1.4", "cmd": "engines/v1.4/UCI.x", "book_file": "../Chess_Engine/Alpha_Beta/Data/Opening_in_Games.txt", "options": {"Hash": 64, "BookPlies": 10}},
+  "sprt": {"elo0": 0, "elo1": 10, "alpha": 0.05, "beta": 0.05},
+  "openings": {"own_books": true}
+}

@@ -217,11 +217,11 @@ int main (int argc, char* argv[]) {
     initialize_random_transposition_tables();
     initialize_transposition_tables(4); // small, because it's emptied before each game
     initialize_attacks();
-    set_opening_book_path("../Alpha_Beta/Data/Opening_in_Games.txt");
+    set_opening_book_path("../Alpha_Beta/Data/Opening_Book.txt");
     set_start_position();
     load_opening_book();
     set_opening_book_usage(true, NUMBER_OF_BOOK_PLIES);
-    if (get_number_of_opening_book_lines() == 0) {
+    if (get_number_of_opening_book_positions() == 0) {
         fprintf(stderr, "no opening book, the program must be launched from the Tuning folder\n");
         return EXIT_FAILURE;
     }

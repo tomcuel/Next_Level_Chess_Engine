@@ -20,7 +20,7 @@ This folder chooses the move to play. It takes the position from the [Game_Treat
 ## Path tree
 ```
 Alpha_Beta/
-├── Data/ # the files used for the opening book : all the downloaded games, and the openings taken from them (Opening_in_Games.txt, the only file read by the engine)
+├── Data/ # the files of the opening book : the downloaded games, the program that makes the book from them, and the book (Opening_Book.txt, the only file read by the engine)
 │
 ├── AI # the function that makes the AI play : a move of the opening book if there is one, the search otherwise
 │
@@ -209,13 +209,32 @@ The **endgame transition** goes from 0 _(middle game)_ to 1 _(endgame)_. It's co
 
 
 ## Opening book
-* `Data/Download_Games.txt` holds 7756 master games, and `Data/Opening_in_Games.txt` the 3556 different openings of 12 half-moves found in them, in algebraic notation _(`e4 e5 Nf3 Nc6 ...`)_
-* `load_opening_book` reads the file once at the start and converts each line to moves of the engine by playing it on the board. Nothing is written on the disk
-* A line with a move that isn't understood or isn't legal is skipped : 20 lines, 3536 are kept _(ex : `N1c3`, `Nbxd2`, or a knight chosen while it's pinned)_
-* `get_move_from_book` takes the lines that start with the moves already played, and picks at random one of the moves that follow. So the engine doesn't always play the same opening
-* The book is only used while the moves of the log are the start of one of its lines, and on the first 10 half-moves by default
+The book is `Data/Opening_Book.txt` : **5182 positions and 6617 moves**, up to 20 half-moves. Each line is a position _(the three first fields of a FEN)_ followed by its moves with their weights :
+```
+rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq e2e4 3935 d2d4 3236 ...
+```
+
+#### In the engine
+* `load_opening_book` reads the file once at the start. Nothing is written on the disk
+* `get_move_from_book` looks for the current position in the book, not for the moves played : **two orders of moves that lead to the same position give the same answers**
+* **The move is drawn at random with a chance proportional to its weight** : the engine doesn't always play the same opening, but the moves played often and with good results come more often. Only the legal moves are drawn
+* The book is used on the first 20 half-moves by default. When both sides follow it, the game leaves it after 15 half-moves on average _(400 games drawn)_
 * `set_opening_book_usage(enabled, max_plies)` and `set_opening_book_path` change it _(options `OwnBook`, `BookPlies` and `BookFile` of the UCI program)_, and `set_fixed_seed` replays the same choices _(option `Seed`)_
-* Getting the unique openings from the games (ex : 6 complete moves = 12 half-moves) : `sed -E 's/^(([^ ]+ ){11}[^ ]+).*/\1/' Download_Games.txt > All_Openings.txt && sort All_Openings.txt | sed '$!N; /^\(.*\)\n\1$/!P; D' > Opening_in_Games.txt`
+
+#### How it's made
+`Data/build_opening_book.py` makes it from `Data/Download_Games.txt`, 7749 master games with a result once the duplicates are left out :
+
+1. **Grouping by position** the first 20 half-moves of all the games
+2. **Counting** : a move needs 3 games to be kept, a move seen once or twice says nothing
+3. **Weight** : 2 points for each win and 1 for each draw of the side that plays the move. The lost games count too : keeping only the wins would throw away the 55 % of draws, and a win is often decided long after the opening
+4. **Checking with Stockfish** _(40 000 nodes for each position)_ : a move that loses more than 0.50 pawn, or that leaves its side more than 1 pawn behind, is removed. There were 33 of them
+
+```bash
+python3 build_opening_book.py
+```
+It takes about 12 minutes with one process at the lowest priority. The scores are kept, so it can be stopped and resumed. `--min-games`, `--max-plies`, `--max-loss` and `--nodes` change the settings.
+
+The first book chose between its moves with the same chance for each : `1. c3`, played in one game out of 7756, came as often as `1. e4`. **The gain of the new one in Elo hasn't been measured.** `Data/Opening_in_Games.txt`, the 3556 openings of the first book, is kept for the openings imposed by the [Benchmark](../../Benchmark/).
 
 
 ## Using the search from another program

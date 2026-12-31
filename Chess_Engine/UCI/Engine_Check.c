@@ -27,7 +27,7 @@ int main (int argc, char* argv[]) {
     initialize_transposition_tables(64);
     initialize_attacks();
     load_opening_book();
-    printf("opening book : %d lines loaded\n", get_number_of_opening_book_lines());
+    printf("opening book : %d positions loaded\n", get_number_of_opening_book_positions());
 
     // the book is used for the 5 first moves of each side, then the search takes over
     set_opening_book_usage(true, 10);

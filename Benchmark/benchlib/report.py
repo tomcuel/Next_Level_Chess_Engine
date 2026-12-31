@@ -140,11 +140,16 @@ def render(campaign, history):
         baseline = config["baseline"]
         sprt = config["sprt"]
         positions_file = config["openings"].get("positions_file")
-        openings = f"positions de {Path(positions_file).name}" if positions_file else f"{config['openings']['plies']} demi-coups tirés du livre"
+        if config["openings"].get("own_books"):
+            openings = "chaque version part de la position initiale avec son propre livre"
+        elif positions_file:
+            openings = f"imposées aux deux versions (positions de {Path(positions_file).name}), livre des moteurs coupé"
+        else:
+            openings = f"imposées aux deux versions ({config['openings']['plies']} demi-coups tirés du livre), livre des moteurs coupé"
         lines += [f"| Version de référence | {baseline['version']} (empreinte `{baseline['sha256'][:12]}`) |",
                   f"| Options de la référence | {_options_text(baseline['options'])} |",
                   f"| Hypothèses du SPRT | gain nul ou ≤ {sprt['elo0']} Elo contre gain ≥ {sprt['elo1']} Elo, risques {sprt['alpha']} et {sprt['beta']} |",
-                  f"| Ouvertures | imposées aux deux versions ({openings}), livre des moteurs coupé |"]
+                  f"| Ouvertures | {openings} |"]
     else:
         stockfish = config["stockfish"]
         lines += [f"| Adversaire | Stockfish avec `UCI_LimitStrength` ({_options_text(stockfish['options'])}) |",

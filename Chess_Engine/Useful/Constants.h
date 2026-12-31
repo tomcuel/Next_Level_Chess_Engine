@@ -128,8 +128,8 @@ enum{EXACT, ALPHA_CUT, BETA_CUT};
 #define MAX_NUMBER_OF_EXTENSIONS 16
 // Constants to define the maximum depth in the iterative deepening search
 #define MAX_DEPTH_ITERATIVE_DEEPENING 100
-// Constants to define the number of pre computed moves for the opening book (10 means 5 complete moves) (can be changed to have more or less opening moves)
-#define NUMBER_OF_OPENING_MOVES 12
+// Constants to define the maximum number of half-moves taken from the opening book (20 means 10 complete moves), the book must be built with at least as many (--max-plies)
+#define NUMBER_OF_OPENING_MOVES 20
 
 
 #endif /* __CONSTANTS_H__ */

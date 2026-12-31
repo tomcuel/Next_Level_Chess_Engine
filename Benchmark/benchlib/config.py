@@ -20,7 +20,7 @@ DEFAULTS = {
         "name": "CleanedChess",
         "version": "non précisée",
         "cmd": "../Chess_Engine/UCI/UCI.x",
-        "book_file": "../Chess_Engine/Alpha_Beta/Data/Opening_in_Games.txt",
+        "book_file": "../Chess_Engine/Alpha_Beta/Data/Opening_Book.txt",
         "options": {"Hash": 64, "OwnBook": True, "BookPlies": 10},
     },
     "stockfish": {
@@ -31,7 +31,8 @@ DEFAULTS = {
     # mode "sprt" uniquement
     "baseline": None,
     "sprt": {"elo0": 0, "elo1": 10, "alpha": 0.05, "beta": 0.05},
-    "openings": {"plies": 10},
+    # le fichier des ouvertures imposées ne change pas avec le livre du moteur, pour que les campagnes restent comparables
+    "openings": {"plies": 10, "book_file": "../Chess_Engine/Alpha_Beta/Data/Opening_in_Games.txt", "own_books": False},
 }
 
 
@@ -110,6 +111,9 @@ def load_config(path, games=None):
         config["baseline"] = _prepare_engine(values.get("baseline"), "baseline")
         if config["baseline"]["name"] == config["engine"]["name"]:
             config["baseline"]["name"] += "_baseline"
+        config["openings"]["book_file"] = str(resolve_path(config["openings"]["book_file"]))
+        if not Path(config["openings"]["book_file"]).is_file():
+            raise ConfigError(f"Fichier des ouvertures introuvable : {config['openings']['book_file']}")
         if config["openings"].get("positions_file"):
             config["openings"]["positions_file"] = str(resolve_path(config["openings"]["positions_file"]))
             if not Path(config["openings"]["positions_file"]).is_file():

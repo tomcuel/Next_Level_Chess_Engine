@@ -50,7 +50,7 @@ def plan_games(config):
 
 
 def write_openings(book_file, destination, plies):
-    """Fabrique un fichier PGN d'ouvertures à partir du livre du moteur (une ligne = une partie).
+    """Fabrique un fichier PGN d'ouvertures à partir du fichier des ouvertures (une ligne = une partie).
 
     Sert au mode version contre version : les deux moteurs jouent les mêmes ouvertures, couleurs inversées.
     """
@@ -82,17 +82,19 @@ def build_command(config, campaign_dir):
         command += ["-tournament", "gauntlet", "-seeds", "1"]
     else:
         # mêmes ouvertures imposées aux deux versions : leur propre livre est coupé
-        command += _own_engine_arguments(config["engine"], use_own_book=False)
-        command += _own_engine_arguments(config["baseline"], use_own_book=False)
+        # sauf pour comparer deux livres : chaque version part alors de la position initiale avec le sien
+        own_books = config["openings"].get("own_books", False)
+        command += _own_engine_arguments(config["engine"], use_own_book=own_books)
+        command += _own_engine_arguments(config["baseline"], use_own_book=own_books)
         positions_file = config["openings"].get("positions_file")
         if positions_file:
             # positions de départ données telles quelles (des finales par exemple), une par ligne
             command += ["-openings", f"file={positions_file}", "format=epd", "order=random"]
-        else:
+        elif not own_books:
             plies = config["openings"]["plies"]
-            count = write_openings(config["engine"]["book_file"], Path(campaign_dir) / OPENINGS_FILE, plies)
+            count = write_openings(config["openings"]["book_file"], Path(campaign_dir) / OPENINGS_FILE, plies)
             if count == 0:
-                raise RuntimeError("Aucune ouverture n'a pu être tirée du livre du moteur.")
+                raise RuntimeError("Aucune ouverture n'a pu être tirée du fichier des ouvertures.")
             command += ["-openings", f"file={OPENINGS_FILE}", "format=pgn", "order=random", f"plies={plies}"]
         command += ["-srand", str(config.get("seed", 20261116))]
         sprt = config["sprt"]

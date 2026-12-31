@@ -76,7 +76,7 @@ The log was limited to 250 half-moves at first : a long game against another eng
 | `FAILED_LOOKUP` | −1 | answer of the transposition table when it has nothing usable |
 | `MAX_NUMBER_OF_EXTENSIONS` | 16 | extensions allowed on one line of the search |
 | `MAX_DEPTH_ITERATIVE_DEEPENING` | 100 | depth at which the iterative deepening stops anyway |
-| `NUMBER_OF_OPENING_MOVES` | 12 | half-moves of a line of the opening book |
+| `NUMBER_OF_OPENING_MOVES` | 20 | half-moves during which the opening book can be used |
 
 The mate score is far above any evaluation _(a side with nine queens is under 10 000)_, and the infinities are far above the mate score : the three ranges can't be mixed up. A score beyond `IMMEDIATE_MATE_SCORE - 1000` is read as a mate everywhere.
 
@@ -95,7 +95,7 @@ The only random choice of the engine is the move taken in the opening book. The 
 
 * `custom_rand()` is a linear congruential generator : `seed = (1664525 × seed + 1013904223) mod 2^32`. It's simple and its sequence is the same on every machine, which the C `rand()` doesn't promise
 * `random_int(min, max)` gives a number between the two bounds included
-* `set_seed()` takes a seed from the time and the number of the process. It's called before each choice in the book, so two games don't follow the same openings, even two engines launched during the same second
+* `set_seed()` takes a seed from the time and the number of the process. It's called once, before the first choice in the book, so two engines launched during the same second don't follow the same openings. Calling it before each choice would give the same number for all the moves played during a second
 * `set_fixed_seed(value)` gives the seed, and the following `set_seed()` are then ignored : the same sequence of choices is played again. It's the option `Seed` of the UCI program, used to replay a game exactly
 
 The Zobrist keys of the transposition table don't use this generator, they use `rand()` without a seed : they are the same at every launch, which makes the bench give the same number of nodes every time.
